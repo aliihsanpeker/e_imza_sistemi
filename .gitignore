@@ -1,0 +1,51 @@
+# ---- .NET ----
+bin/
+obj/
+*.user
+*.suo
+.vs/
+*.dll
+*.pdb
+[Dd]ebug/
+[Rr]elease/
+publish/
+*.nupkg
+
+# ---- Node / React ----
+node_modules/
+dist/
+dist-ssr/
+.vite/
+*.local
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# ---- Ortam ve gizli dosyalar ----
+.env
+.env.*
+!.env.example
+appsettings.Development.json
+appsettings.Production.json
+secrets.json
+
+# ---- Kriptografik materyal (ASLA commit edilmez) ----
+*.key
+*.pfx
+*.p12
+*.pem
+ca-root-private*
+flash-output/
+
+# ---- IDE / OS ----
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+
+# ---- Loglar ve geçici ----
+*.log
+logs/
+tmp/
+temp/
