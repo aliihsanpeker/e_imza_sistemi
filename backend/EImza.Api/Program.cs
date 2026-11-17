@@ -1,9 +1,43 @@
+using System.Text;
+using EImza.Api.Data;
+using EImza.Api.Services;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
+
 var builder = WebApplication.CreateBuilder(args);
 
 // Servisler
 builder.Services.AddControllers();
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
+
+// Veritabanı: PostgreSQL + snake_case tablo/sütun isimlendirmesi
+builder.Services.AddDbContext<EImzaDbContext>(opt =>
+    opt.UseNpgsql(builder.Configuration.GetConnectionString("Default"))
+       .UseSnakeCaseNamingConvention());
+
+// Uygulama servisleri
+builder.Services.AddScoped<TokenService>();
+builder.Services.AddScoped<IActivityLogger, ActivityLogger>();
+
+// Kimlik doğrulama (JWT — yalnızca admin uçları için)
+var jwt = builder.Configuration.GetSection("Jwt");
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(options =>
+    {
+        options.TokenValidationParameters = new TokenValidationParameters
+        {
+            ValidateIssuer = true,
+            ValidIssuer = jwt["Issuer"],
+            ValidateAudience = true,
+            ValidAudience = jwt["Audience"],
+            ValidateLifetime = true,
+            ValidateIssuerSigningKey = true,
+            IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt["Key"]!)),
+        };
+    });
+builder.Services.AddAuthorization();
 
 // CORS — web frontend'in erişebilmesi için (üretimde sadece web domain'ine daraltılır)
 const string WebCorsPolicy = "web";
@@ -27,7 +61,11 @@ else
 }
 
 app.UseCors(WebCorsPolicy);
+app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
+
+// Açılışta migration + başlangıç admin seed'i (PostgreSQL erişilebilir olmalı)
+await DbSeeder.SeedAsync(app.Services);
 
 app.Run();

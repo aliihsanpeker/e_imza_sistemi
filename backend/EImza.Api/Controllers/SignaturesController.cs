@@ -1,0 +1,75 @@
+using EImza.Api.Data;
+using EImza.Api.Data.Entities;
+using EImza.Api.Dtos;
+using EImza.Api.Services;
+using EImza.Core.Crypto;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+
+namespace EImza.Api.Controllers;
+
+[ApiController]
+[Route("api/signatures")]
+public class SignaturesController(EImzaDbContext db, IActivityLogger log) : ControllerBase
+{
+    private string? Ip => HttpContext.Connection.RemoteIpAddress?.ToString();
+
+    /// <summary>
+    /// İmzacı (masaüstü) imza kaydı gönderir. Oturum gerektirmez; backend imzayı
+    /// kayıttan ÖNCE açık anahtarla doğrular. Geçersizse saklanmaz.
+    /// </summary>
+    [HttpPost]
+    public async Task<IActionResult> Create([FromBody] CreateSignatureRequest req)
+    {
+        var cert = await db.Certificates.FindAsync(req.CertificateId);
+        if (cert is null || cert.Status != "valid")
+            return BadRequest(new { error = new { code = "invalid_certificate", message = "Sertifika bulunamadı veya geçersiz." } });
+
+        byte[] hash, signature;
+        try
+        {
+            hash = Convert.FromHexString(req.DocumentHash);
+            signature = Convert.FromBase64String(req.SignatureValue);
+        }
+        catch (FormatException)
+        {
+            return BadRequest(new { error = new { code = "invalid_format", message = "Özet veya imza biçimi hatalı." } });
+        }
+
+        using var publicKey = CertUtil.PublicKeyFromPem(cert.CertificatePem);
+        if (publicKey is null || !Signer.VerifyHash(publicKey, hash, signature))
+            return BadRequest(new { error = new { code = "invalid_signature", message = "İmza doğrulanamadı." } });
+
+        var entity = new Signature
+        {
+            Id = Guid.NewGuid(),
+            DocumentHash = req.DocumentHash.ToLowerInvariant(),
+            SignatureValue = req.SignatureValue,
+            UserId = cert.UserId,
+            CertificateId = cert.Id,
+            DocumentName = req.DocumentName,
+            Algorithm = "ECDSA-P256-SHA256",
+            SignedAtClient = req.SignedAtClient,
+            RecordedAt = DateTimeOffset.UtcNow,
+            IpAddress = Ip,
+        };
+        db.Signatures.Add(entity);
+        await db.SaveChangesAsync();
+        await log.WriteAsync("signer", cert.UserId, "sign", target: entity.Id.ToString(), ip: Ip);
+
+        return CreatedAtAction(nameof(ListByUser), null,
+            new SignatureResponse(entity.Id, entity.DocumentHash, entity.UserId, entity.DocumentName, entity.SignedAtClient, entity.RecordedAt));
+    }
+
+    /// <summary>Bir kullanıcının imza geçmişi (kayıtlar gizli değildir).</summary>
+    [HttpGet]
+    public async Task<ActionResult<IEnumerable<SignatureResponse>>> ListByUser([FromQuery] Guid userId)
+    {
+        var list = await db.Signatures
+            .Where(s => s.UserId == userId)
+            .OrderByDescending(s => s.RecordedAt)
+            .Select(s => new SignatureResponse(s.Id, s.DocumentHash, s.UserId, s.DocumentName, s.SignedAtClient, s.RecordedAt))
+            .ToListAsync();
+        return Ok(list);
+    }
+}

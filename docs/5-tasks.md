@@ -29,19 +29,21 @@ Fazlar sırayla ilerler. Her görev tamamlandıkça işaretlenir.
 
 ---
 
-## Faz 2 — Backend API + Veritabanı
-- [ ] EF Core + PostgreSQL bağlantısı
-- [ ] Entity'ler + migration (bkz. 6-veritabani-tablolari.md)
-- [ ] `/health` endpoint
-- [ ] Seed: ilk admin (Argon2 parola) + kök CA
-- [ ] Admin login (JWT veya oturum)
-- [ ] Kullanıcı CRUD (admin yetkili)
-- [ ] Sertifika kaydı + iptal
-- [ ] İmza kaydı endpoint'i (**önce imzayı doğrular, sonra kaydeder**)
-- [ ] Doğrulama endpoint'i (PDF/hash → valid/invalid/not_found)
-- [ ] Uygulama sürüm/indirme endpoint'leri
-- [ ] Loglama (activity_log + verification_logs) her işlemde
-- [ ] API sözleşmesi ile uyum (bkz. 8-api-sozlesmesi.md)
+## Faz 2 — Backend API + Veritabanı ✅ (kod hazır; canlı test PostgreSQL bekliyor)
+- [x] EF Core 8 + Npgsql + snake_case bağlantısı
+- [x] Entity'ler + InitialCreate migration (bkz. 6-veritabani-tablolari.md)
+- [x] `/health` endpoint
+- [x] Seed: ilk admin (Argon2 parola). **Kök CA sunucuda ÜRETİLMEZ** — masaüstünde
+      admin üretir, açık sertifikasını `POST /api/ca-certificates` ile kaydeder
+- [x] Admin login (JWT) + parola değiştirme
+- [x] Kullanıcı CRUD (admin yetkili)
+- [x] Sertifika kaydı + iptal; kök CA kaydı (açık)
+- [x] İmza kaydı endpoint'i (**önce imzayı doğrular, sonra kaydeder**)
+- [x] Doğrulama endpoint'i (PDF/hash → valid/invalid/not_found) + zincir/iptal kontrolü
+- [x] Uygulama sürüm/indirme endpoint'leri
+- [x] Loglama (activity_log + verification_logs) her işlemde
+- [x] API sözleşmesi ile uyum (bkz. 8-api-sozlesmesi.md)
+- [ ] ⏳ PostgreSQL kurup `dotnet run` ile canlı smoke test (migration açılışta otomatik uygulanır)
 
 ---
 
