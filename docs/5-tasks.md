@@ -43,7 +43,9 @@ Fazlar sırayla ilerler. Her görev tamamlandıkça işaretlenir.
 - [x] Uygulama sürüm/indirme endpoint'leri
 - [x] Loglama (activity_log + verification_logs) her işlemde
 - [x] API sözleşmesi ile uyum (bkz. 8-api-sozlesmesi.md)
-- [ ] ⏳ PostgreSQL kurup `dotnet run` ile canlı smoke test (migration açılışta otomatik uygulanır)
+- [x] PostgreSQL ile canlı smoke test: health, admin login, kullanıcı CRUD, yetki (401),
+      ve tam akış (kök CA kaydı → sertifika → imzala → doğrula valid → değiştir not_found →
+      iptal invalid) HTTP üzerinden doğrulandı ✅
 
 ---
 
