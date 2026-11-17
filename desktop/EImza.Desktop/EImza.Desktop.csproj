@@ -2,6 +2,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\shared\EImza.Core\EImza.Core.csproj" />
+    <ProjectReference Include="..\EImza.Desktop.Core\EImza.Desktop.Core.csproj" />
   </ItemGroup>
 
   <PropertyGroup>

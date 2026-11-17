@@ -49,15 +49,21 @@ Fazlar sırayla ilerler. Her görev tamamlandıkça işaretlenir.
 
 ---
 
-## Faz 3 — Masaüstü: Admin & Anahtar Üretimi
-- [ ] Admin giriş ekranı (backend'e login)
-- [ ] Kullanıcı oluşturma formu + PIN alma
-- [ ] Anahtar çifti üretimi (EImza.Core)
-- [ ] Görsel imza dosyası ekleme
-- [ ] Flash kurulumu (şifreli anahtar + sertifika + görsel imza yazma)
-- [ ] Sertifikayı backend'e kaydetme
-- [ ] Sertifika iptal ekranı
-- [ ] Log/denetim görüntüleme
+## Faz 3 — Masaüstü: Admin & Anahtar Üretimi ✅ (çekirdek canlı doğrulandı)
+> `EImza.Desktop.Core` (test edilebilir çekirdek) + `EImza.Desktop` (WPF arayüz).
+> Tam akış canlı backend'e karşı geçti: login → kök CA → kullanıcı kaydı → flash → imza → doğrula.
+- [x] `RootCaStore` — kök CA'yı PFX olarak sakla/yükle (TDD, 2 test)
+- [x] `ApiClient` — backend HTTP istemcisi (login, user, cert, CA, revoke)
+- [x] `EnrollmentService` — kök CA kurulumu + kullanıcı kayıt orkestrasyonu
+- [x] Admin giriş ekranı (backend'e login)
+- [x] Kök CA oluştur/kaydet (masaüstünde; açık sertifika sunucuya kaydedilir)
+- [x] Kullanıcı oluşturma formu + 8 haneli PIN
+- [x] Anahtar çifti üretimi (EImza.Core) + sertifika imzalama
+- [x] Görsel imza dosyası ekleme (opsiyonel)
+- [x] Flash kurulumu (şifreli anahtar + sertifika + görsel imza + user.json)
+- [x] Sertifikayı backend'e kaydetme
+- [x] Sertifika iptal ekranı
+- [ ] Log/denetim görüntüleme ekranı (ileride)
 
 ---
 
