@@ -19,6 +19,7 @@ public class CustomWebAppFactory : WebApplicationFactory<Program>
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Development"); // HTTPS yönlendirmesini kapat
+        builder.UseSetting("Backup:Enabled", "false"); // testte pg_dump çalışmasın
 
         builder.ConfigureServices(services =>
         {

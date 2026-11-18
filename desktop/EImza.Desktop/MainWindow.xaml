@@ -183,6 +183,23 @@
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>
+
+            <!-- 7) LOGLAR (denetim kayıtları) -->
+            <TabItem x:Name="LogTab" Header="7. Loglar" Visibility="Collapsed">
+                <DockPanel Margin="16">
+                    <StackPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                        <TextBlock Text="Sistemdeki tüm işlemlerin denetim kaydı (giriş, kullanıcı/admin oluşturma, imza, iptal...). Geriye dönük inceleme içindir."
+                                   TextWrapping="Wrap" Foreground="#666" Margin="0,0,0,10"/>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="İşlem türü (opsiyonel filtre)" VerticalAlignment="Center"/>
+                            <TextBox x:Name="LogActionFilterBox" Width="180" Margin="8,0,0,0"/>
+                            <Button Content="Listeyi Yenile" Width="130" Margin="12,0,0,0" Click="RefreshLogsClick"/>
+                        </StackPanel>
+                        <TextBlock x:Name="LogStatus" Margin="0,8,0,0" TextWrapping="Wrap" Foreground="#444"/>
+                    </StackPanel>
+                    <DataGrid x:Name="LogsGrid" IsReadOnly="True" AutoGenerateColumns="True"/>
+                </DockPanel>
+            </TabItem>
         </TabControl>
     </Grid>
 </Window>

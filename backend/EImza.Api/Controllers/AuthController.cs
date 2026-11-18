@@ -31,7 +31,7 @@ public class AuthController(EImzaDbContext db, TokenService tokens, IActivityLog
         }
 
         var token = tokens.CreateAdminToken(user);
-        await log.WriteAsync(user.Role, user.Id, "login", ip: Ip);
+        await log.WriteAsync(user.Role, user.Id, "login", ip: Ip, actorName: user.Username);
         return Ok(new LoginResponse(token, user.MustChangePassword, user.Role));
     }
 

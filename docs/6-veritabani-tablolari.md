@@ -70,18 +70,25 @@ Sahte belge denemelerini ve "kim ne zaman doğruladı" izini tutar.
 | verified_at | timestamptz | |
 | ip_address | text | |
 
-## activity_log — Genel İşlem Kaydı
-Sistemde yapılan **her önemli işlemi** tutar (genel denetim izi).
+## activity_log — Genel İşlem Kaydı (denetim izi)
+Sistemde yapılan **her önemli işlemi** tutar. Geriye dönük inceleme için: ne zaman,
+kim, hangi bilgisayardan, hangi IP'den.
 | Sütun | Tip | Açıklama |
 |---|---|---|
 | id | uuid (PK) | |
-| actor_type | text | 'admin' / 'signer' / 'anonymous' / 'system' |
+| actor_type | text | 'super_admin' / 'admin' / 'signer' / 'anonymous' / 'system' |
 | actor_id | uuid (null, FK users.id) | Varsa ilgili kullanıcı |
-| action | text | 'login', 'create_user', 'issue_cert', 'revoke_cert', 'sign', 'verify', 'publish_app' ... |
+| actor_name | text (null) | Okunabilir aktör (kullanıcı adı/ad soyad) |
+| action | text | 'login', 'create_user', 'create_admin', 'sign', 'verify', 'revoke_cert', 'backup' ... |
 | target | text (null) | Etkilenen kayıt (ör. user_id, signature_id) |
 | detail | jsonb (null) | Ek bilgi |
-| ip_address | text (null) | |
-| created_at | timestamptz | |
+| ip_address | text (null) | İsteği gönderen IP |
+| machine_name | text (null) | İşlemin yapıldığı bilgisayar (istemci `X-Machine-Name` başlığı) |
+| user_agent | text (null) | İstemci uygulama + sürüm |
+| created_at | timestamptz | Tarih-saat |
+
+> `actor_name`, `machine_name`, `user_agent`: istek bağlamından otomatik doldurulur
+> (masaüstü `X-Machine-Name` ve `User-Agent` gönderir; aktör adı JWT'den gelir).
 
 > `verification_logs` doğrulamaya özel detaylı kayıt; `activity_log` ise tüm
 > işlemlerin genel izi. Doğrulama her iki yere de düşer (biri detaylı, biri genel akış).

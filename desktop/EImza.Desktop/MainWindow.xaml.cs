@@ -27,8 +27,9 @@ public partial class MainWindow : Window
             State.Connect(BaseUrlBox.Text.Trim());
             var result = await State.Api!.LoginAsync(UsernameBox.Text.Trim(), PasswordBox1.Password);
 
-            // "Adminler" sekmesi yalnızca süper admine görünür.
+            // "Adminler" sekmesi yalnızca süper admine; "Loglar" admin + süper admine görünür.
             AdminTab.Visibility = State.Api.IsSuperAdmin ? Visibility.Visible : Visibility.Collapsed;
+            LogTab.Visibility = Visibility.Visible;
 
             var roleLabel = State.Api.IsSuperAdmin ? "süper admin" : "admin";
             LoginStatus.Text = result.MustChangePassword
@@ -175,11 +176,16 @@ public partial class MainWindow : Window
                 SignStatus.Text = $"İmzalandı (kayıt {result.SignatureId}) ancak dosya kaydedilmedi.";
             }
         }
+        catch (BackendUnavailableException ex)
+        {
+            // Bağlantı yoksa imza hiç atılmadı; kullanıcı yanlışlıkla "imzalandı" sanmasın.
+            SignStatus.Text = "⛔ " + ex.Message;
+        }
         catch (System.Security.Cryptography.CryptographicException)
         {
             SignStatus.Text = "PIN hatalı veya flash bozuk.";
         }
-        catch (Exception ex) { SignStatus.Text = "Hata: " + ex.Message; }
+        catch (Exception ex) { SignStatus.Text = "Belge İMZALANMADI. Hata: " + ex.Message; }
     }
 
     // ---- 6) Adminler (süper admin) ----
@@ -240,6 +246,19 @@ public partial class MainWindow : Window
             AdminManageStatus.Text = $"Yeni geçici parola: {result.TempPassword}\nKişiye elden verin; ilk girişte değiştirmesi gerekir.";
         }
         catch (Exception ex) { AdminManageStatus.Text = "Hata: " + ex.Message; }
+    }
+
+    // ---- 7) Loglar ----
+    private async void RefreshLogsClick(object sender, RoutedEventArgs e)
+    {
+        if (!RequireLogin(LogStatus)) return;
+        try
+        {
+            var action = string.IsNullOrWhiteSpace(LogActionFilterBox.Text) ? null : LogActionFilterBox.Text.Trim();
+            LogsGrid.ItemsSource = await State.Api!.ListActivityLogsAsync(action);
+            LogStatus.Text = "";
+        }
+        catch (Exception ex) { LogStatus.Text = "Hata: " + ex.Message; }
     }
 
     // ---- Yardımcılar ----

@@ -17,6 +17,11 @@ public class SigningService(ApiClient api)
     public async Task<SignResult> SignPdfAsync(
         string flashDirectory, string pin, byte[] inputPdf, SignaturePlacement placement, string documentName)
     {
+        // Önce bağlantıyı doğrula: backend VEYA veritabanı erişilemiyorsa HİÇ imzalama.
+        // Aksi halde belge yerelde imzalanıp kaydı sunucuya düşmeyebilir ve "imzalandı" sanılır.
+        if (!await api.IsBackendReadyAsync())
+            throw new BackendUnavailableException();
+
         var bundle = FlashStore.Read(flashDirectory);
 
         // PIN ile özel anahtarı çöz (yanlış PIN => CryptographicException)

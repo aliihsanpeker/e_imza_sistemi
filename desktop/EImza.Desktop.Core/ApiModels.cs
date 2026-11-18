@@ -10,8 +10,16 @@ public record AdminResult(Guid Id, string FullName, string Username, string Emai
 public record CreateAdminResult(Guid Id, string Username, string Role, string TempPassword);
 public record ResetPasswordResult(string TempPassword);
 
+// Denetim kaydı + sağlık
+public record ActivityLogResult(Guid Id, DateTimeOffset CreatedAt, string ActorType, Guid? ActorId, string? ActorName, string Action, string? Target, string? Detail, string? IpAddress, string? MachineName, string? UserAgent);
+public record HealthResult(string Status, string Db);
+
 /// <summary>Backend bir hata döndürdüğünde fırlatılır.</summary>
 public class ApiException(int status, string body) : Exception($"API hatası ({status}): {body}")
 {
     public int Status { get; } = status;
 }
+
+/// <summary>İmza öncesi bağlantı kontrolü başarısız olduğunda (backend/DB erişilemez) fırlatılır.</summary>
+public class BackendUnavailableException()
+    : Exception("Sunucu veya veritabanı bağlantısı yok. Belge İMZALANMADI; lütfen bağlantıyı kontrol edip tekrar deneyin.");

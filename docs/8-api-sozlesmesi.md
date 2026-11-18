@@ -7,7 +7,12 @@ Tüm gövdeler JSON. Yetki gerektiren uçlar admin oturumu (JWT/Bearer) ister.
 
 ## Sağlık
 ### `GET /health`
-Yanıt: `200 OK` · `{ "status": "ok" }`
+Veritabanı bağlantısını da test eder. İmzalama öncesi istemci bu uca bakar.
+- DB erişilebilir: `200 OK` · `{ "status": "ok", "db": "ok", "service": "EImza.Api" }`
+- DB çökük: `503 Service Unavailable` · `{ "status": "degraded", "db": "down", ... }`
+
+> Masaüstü, imzadan **önce** bu ucu çağırır; `db != "ok"` ise imza atmaz (belge
+> yerelde imzalanıp kaydı sunucuya düşmeyebilir, bkz. 9-guvenlik.md).
 
 ---
 
@@ -87,6 +92,9 @@ Doğrulama için açık anahtar/sertifika döndürür.
 }
 ```
 Yanıt: `{ "id": "<uuid>", "status": "recorded" }`
+> **Idempotency:** Aynı `documentHash` + sertifika daha önce kaydedildiyse yeni kayıt
+> açılmaz; mevcut kayıt `200 OK` ile döner (ilk kayıt `201`). Yanıt kaybolup istemci
+> tekrar denediğinde çift kayıt oluşmaz.
 
 ### `GET /api/signatures/mine` 🔒imzacı
 Kendi imza geçmişi.
@@ -109,6 +117,14 @@ Yanıt:
   "documentName": "..."
 }
 ```
+
+---
+
+## Denetim Kayıtları 🔒admin/süper admin
+### `GET /api/activity-logs`
+Geriye dönük inceleme için denetim kayıtları (en yeni önce).
+Sorgu (opsiyonel): `?action=sign&actorType=signer&from=<iso>&to=<iso>&limit=200`
+Yanıt: kayıt listesi — `createdAt, actorType, actorId, actorName, action, target, detail, ipAddress, machineName, userAgent`.
 
 ---
 

@@ -40,10 +40,23 @@ public class SignaturesController(EImzaDbContext db, IActivityLogger log) : Cont
         if (publicKey is null || !Signer.VerifyHash(publicKey, hash, signature))
             return BadRequest(new { error = new { code = "invalid_signature", message = "İmza doğrulanamadı." } });
 
+        var hashLower = req.DocumentHash.ToLowerInvariant();
+
+        // Idempotency: aynı belge + sertifika daha önce kaydedildiyse (ör. yanıt kaybolup
+        // istemci tekrar denediyse) yeni kayıt açma, mevcut kaydı döndür.
+        var existing = await db.Signatures
+            .FirstOrDefaultAsync(s => s.DocumentHash == hashLower && s.CertificateId == cert.Id);
+        if (existing is not null)
+            return Ok(new SignatureResponse(existing.Id, existing.DocumentHash, existing.UserId,
+                existing.DocumentName, existing.SignedAtClient, existing.RecordedAt));
+
+        var signerName = await db.Users.Where(u => u.Id == cert.UserId)
+            .Select(u => u.FullName).FirstOrDefaultAsync();
+
         var entity = new Signature
         {
             Id = Guid.NewGuid(),
-            DocumentHash = req.DocumentHash.ToLowerInvariant(),
+            DocumentHash = hashLower,
             SignatureValue = req.SignatureValue,
             UserId = cert.UserId,
             CertificateId = cert.Id,
@@ -55,7 +68,7 @@ public class SignaturesController(EImzaDbContext db, IActivityLogger log) : Cont
         };
         db.Signatures.Add(entity);
         await db.SaveChangesAsync();
-        await log.WriteAsync("signer", cert.UserId, "sign", target: entity.Id.ToString(), ip: Ip);
+        await log.WriteAsync("signer", cert.UserId, "sign", target: entity.Id.ToString(), ip: Ip, actorName: signerName);
 
         return CreatedAtAction(nameof(ListByUser), null,
             new SignatureResponse(entity.Id, entity.DocumentHash, entity.UserId, entity.DocumentName, entity.SignedAtClient, entity.RecordedAt));

@@ -38,6 +38,10 @@ namespace EImza.Api.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("actor_id");
 
+                    b.Property<string>("ActorName")
+                        .HasColumnType("text")
+                        .HasColumnName("actor_name");
+
                     b.Property<string>("ActorType")
                         .IsRequired()
                         .HasColumnType("text")
@@ -55,9 +59,17 @@ namespace EImza.Api.Migrations
                         .HasColumnType("text")
                         .HasColumnName("ip_address");
 
+                    b.Property<string>("MachineName")
+                        .HasColumnType("text")
+                        .HasColumnName("machine_name");
+
                     b.Property<string>("Target")
                         .HasColumnType("text")
                         .HasColumnName("target");
+
+                    b.Property<string>("UserAgent")
+                        .HasColumnType("text")
+                        .HasColumnName("user_agent");
 
                     b.HasKey("Id")
                         .HasName("pk_activity_logs");

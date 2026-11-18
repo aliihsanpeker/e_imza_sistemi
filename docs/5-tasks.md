@@ -110,6 +110,24 @@ Fazlar sırayla ilerler. Her görev tamamlandıkça işaretlenir.
 
 ---
 
+## Faz 6.6 — Denetim, Yedek & İmza Bütünlüğü ✅ (testlerle doğrulandı)
+> Backend entegrasyon testleri: 10 test geçiyor (EImza.Api.Tests).
+### Denetim kaydı (activity_log)
+- [x] Zaten her işlem loglanıyordu; `actor_name` + `machine_name` (hangi PC) + `user_agent` sütunları eklendi (migration)
+- [x] Logger HTTP bağlamından otomatik zenginleştirir (IP, makine adı, aktör adı, user-agent)
+- [x] Masaüstü istekleri `X-Machine-Name` + `User-Agent` gönderir
+- [x] `GET /api/activity-logs` (admin/süper admin, filtreli) + masaüstü "7. Loglar" sekmesi
+### Günlük DB yedeği
+- [x] `BackupService` (BackgroundService): her gün `pg_dump`, saklama süreli temizlik, `activity_log`'a kayıt
+- [x] Ayarlar: `appsettings.json` → `Backup` (Enabled/Hour/RetentionDays/Directory/PgDumpPath)
+### İmza öncesi bağlantı garantisi
+- [x] `/health` artık DB'yi de test eder (çökükse `503`)
+- [x] Masaüstü imzadan önce bağlantıyı doğrular; yoksa imza atmaz ("Belge İMZALANMADI")
+- [x] İmza kaydında idempotency (çift gönderimde tek kayıt)
+- [x] Testler: health+DB, log makine/aktör adı, yetki (401), idempotency
+
+---
+
 ## Faz 7 — Sunum Hazırlığı
 - [ ] 3-sunum-pc-ayarlari.md adımlarını uygula
 - [ ] Uçtan uca prova (imzala → doğrula → değiştir → doğrula → bulunamadı)

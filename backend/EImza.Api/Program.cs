@@ -18,8 +18,12 @@ builder.Services.AddDbContext<EImzaDbContext>(opt =>
        .UseSnakeCaseNamingConvention());
 
 // Uygulama servisleri
+builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<TokenService>();
 builder.Services.AddScoped<IActivityLogger, ActivityLogger>();
+
+// Günlük veritabanı yedeği (pg_dump) — ayarlar: appsettings.json "Backup"
+builder.Services.AddHostedService<BackupService>();
 
 // Kimlik doğrulama (JWT — yalnızca admin uçları için)
 var jwt = builder.Configuration.GetSection("Jwt");

@@ -4,8 +4,20 @@ using System.Net.Http.Json;
 namespace EImza.Desktop.Core;
 
 /// <summary>Masaüstünün backend API ile konuştuğu istemci. Admin oturumunu (JWT) tutar.</summary>
-public class ApiClient(HttpClient http)
+public class ApiClient
 {
+    private readonly HttpClient http;
+
+    public ApiClient(HttpClient http)
+    {
+        this.http = http;
+        // Denetim kaydı için: hangi PC (makine adı) + hangi uygulama/sürüm.
+        if (!http.DefaultRequestHeaders.Contains("X-Machine-Name"))
+            http.DefaultRequestHeaders.Add("X-Machine-Name", Environment.MachineName);
+        if (http.DefaultRequestHeaders.UserAgent.Count == 0)
+            http.DefaultRequestHeaders.UserAgent.ParseAdd("EImza-Desktop/1.0");
+    }
+
     public string? Token { get; private set; }
     public bool IsAuthenticated => Token is not null;
 
@@ -50,6 +62,35 @@ public class ApiClient(HttpClient http)
         var resp = await http.PostAsJsonAsync($"/api/admins/{id}/reset-password", new { tempPassword });
         await EnsureOkAsync(resp);
         return (await resp.Content.ReadFromJsonAsync<ResetPasswordResult>())!;
+    }
+
+    // ---- Denetim kayıtları (admin + süper admin) ----
+    public async Task<IReadOnlyList<ActivityLogResult>> ListActivityLogsAsync(string? action = null, int limit = 200)
+    {
+        var url = $"/api/activity-logs?limit={limit}";
+        if (!string.IsNullOrWhiteSpace(action)) url += $"&action={Uri.EscapeDataString(action)}";
+        var resp = await http.GetAsync(url);
+        await EnsureOkAsync(resp);
+        return await resp.Content.ReadFromJsonAsync<List<ActivityLogResult>>() ?? [];
+    }
+
+    /// <summary>
+    /// İmza öncesi: backend VE veritabanı erişilebilir mi? /health DB'yi de pingler.
+    /// Erişilemiyorsa false (imza atılmamalı).
+    /// </summary>
+    public async Task<bool> IsBackendReadyAsync()
+    {
+        try
+        {
+            var resp = await http.GetAsync("/health");
+            if (!resp.IsSuccessStatusCode) return false;
+            var body = await resp.Content.ReadFromJsonAsync<HealthResult>();
+            return body is { Status: "ok", Db: "ok" };
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     public async Task RegisterCaAsync(string name, string certificatePem)
