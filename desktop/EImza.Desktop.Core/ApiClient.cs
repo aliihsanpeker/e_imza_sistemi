@@ -56,6 +56,16 @@ public class ApiClient(HttpClient http)
         return (await resp.Content.ReadFromJsonAsync<IdResult>())!.Id;
     }
 
+    /// <summary>İmza kaydı gönderir (oturum gerektirmez; backend imzayı doğrulayıp saklar).</summary>
+    public async Task<Guid> SubmitSignatureAsync(string documentHash, string signatureValue,
+        Guid certificateId, string documentName, DateTimeOffset signedAtClient)
+    {
+        var resp = await http.PostAsJsonAsync("/api/signatures",
+            new { documentHash, signatureValue, certificateId, documentName, signedAtClient });
+        await EnsureOkAsync(resp);
+        return (await resp.Content.ReadFromJsonAsync<IdResult>())!.Id;
+    }
+
     public async Task RevokeCertificateAsync(Guid certificateId, string reason)
     {
         var resp = await http.PostAsJsonAsync($"/api/certificates/{certificateId}/revoke", new { reason });

@@ -1,5 +1,9 @@
 ﻿using System.IO;
+using System.Net.Http;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using EImza.Core.Pki;
 using EImza.Desktop.Core;
 using Microsoft.Win32;
@@ -15,6 +19,7 @@ public partial class MainWindow : Window
         InitializeComponent();
     }
 
+    // ---- 1) Giriş ----
     private async void LoginClick(object sender, RoutedEventArgs e)
     {
         try
@@ -25,12 +30,10 @@ public partial class MainWindow : Window
                 ? "Giriş başarılı. (Not: başlangıç parolasını değiştirmeniz önerilir.)"
                 : "Giriş başarılı.";
         }
-        catch (Exception ex)
-        {
-            LoginStatus.Text = "Giriş başarısız: " + ex.Message;
-        }
+        catch (Exception ex) { LoginStatus.Text = "Giriş başarısız: " + ex.Message; }
     }
 
+    // ---- 2) Kök CA ----
     private void BrowsePfxClick(object sender, RoutedEventArgs e)
     {
         var dlg = new SaveFileDialog { Filter = "PFX (*.pfx)|*.pfx", FileName = "root-ca.pfx", OverwritePrompt = false, CheckFileExists = false };
@@ -42,14 +45,10 @@ public partial class MainWindow : Window
         if (!RequireLogin(CaStatus)) return;
         try
         {
-            State.RootCa = await State.Enroll!.CreateAndRegisterRootCaAsync(
-                CaNameBox.Text.Trim(), PfxPathBox.Text.Trim(), CaPasswordBox.Password);
+            State.RootCa = await State.Enroll!.CreateAndRegisterRootCaAsync(CaNameBox.Text.Trim(), PfxPathBox.Text.Trim(), CaPasswordBox.Password);
             CaStatus.Text = "Kök CA oluşturuldu, PFX kaydedildi ve açık sertifikası sunucuya kaydedildi.";
         }
-        catch (Exception ex)
-        {
-            CaStatus.Text = "Hata: " + ex.Message;
-        }
+        catch (Exception ex) { CaStatus.Text = "Hata: " + ex.Message; }
     }
 
     private void LoadCaClick(object sender, RoutedEventArgs e)
@@ -59,17 +58,17 @@ public partial class MainWindow : Window
             State.RootCa = RootCaStore.Load(PfxPathBox.Text.Trim(), CaPasswordBox.Password);
             CaStatus.Text = "Mevcut kök CA yüklendi.";
         }
-        catch (Exception ex)
-        {
-            CaStatus.Text = "Yüklenemedi: " + ex.Message;
-        }
+        catch (Exception ex) { CaStatus.Text = "Yüklenemedi: " + ex.Message; }
     }
 
+    // ---- 3) Kullanıcı kaydı ----
     private void BrowseVisualClick(object sender, RoutedEventArgs e)
     {
         var dlg = new OpenFileDialog { Filter = "Görsel (*.png;*.jpg)|*.png;*.jpg" };
         if (dlg.ShowDialog() == true) VisualPathBox.Text = dlg.FileName;
     }
+
+    private void ClearCanvasClick(object sender, RoutedEventArgs e) => SignatureCanvas.Strokes.Clear();
 
     private void BrowseFlashClick(object sender, RoutedEventArgs e)
     {
@@ -89,54 +88,110 @@ public partial class MainWindow : Window
 
         try
         {
-            var visual = !string.IsNullOrWhiteSpace(VisualPathBox.Text) && File.Exists(VisualPathBox.Text)
-                ? await File.ReadAllBytesAsync(VisualPathBox.Text)
-                : [];
+            byte[] visual;
+            if (SignatureCanvas.Strokes.Count > 0)
+                visual = ExportCanvasPng(SignatureCanvas);
+            else if (!string.IsNullOrWhiteSpace(VisualPathBox.Text) && File.Exists(VisualPathBox.Text))
+                visual = await File.ReadAllBytesAsync(VisualPathBox.Text);
+            else
+                visual = [];
 
-            var req = new EnrollmentRequest(
-                FullNameBox.Text.Trim(), IdentifierBox.Text.Trim(), EmailBox.Text.Trim(),
+            var req = new EnrollmentRequest(FullNameBox.Text.Trim(), IdentifierBox.Text.Trim(), EmailBox.Text.Trim(),
                 pin, years, visual, FlashPathBox.Text.Trim());
 
             var result = await State.Enroll!.EnrollUserAsync(State.RootCa, req);
             EnrollStatus.Text = $"Tamam. Kullanıcı ve sertifika oluşturuldu, flash hazırlandı.\n" +
                                 $"userId: {result.UserId}\nsertifika: {result.CertificateId}";
         }
-        catch (Exception ex)
-        {
-            EnrollStatus.Text = "Hata: " + ex.Message;
-        }
+        catch (Exception ex) { EnrollStatus.Text = "Hata: " + ex.Message; }
     }
 
+    // ---- 4) Kullanıcılar / iptal ----
     private async void RefreshUsersClick(object sender, RoutedEventArgs e)
     {
         if (!RequireLogin(UsersStatus)) return;
-        try
-        {
-            UsersGrid.ItemsSource = await State.Api!.ListUsersAsync();
-            UsersStatus.Text = "";
-        }
-        catch (Exception ex)
-        {
-            UsersStatus.Text = "Hata: " + ex.Message;
-        }
+        try { UsersGrid.ItemsSource = await State.Api!.ListUsersAsync(); UsersStatus.Text = ""; }
+        catch (Exception ex) { UsersStatus.Text = "Hata: " + ex.Message; }
     }
 
     private async void RevokeClick(object sender, RoutedEventArgs e)
     {
         if (!RequireLogin(UsersStatus)) return;
         if (!Guid.TryParse(RevokeCertIdBox.Text.Trim(), out var certId)) { UsersStatus.Text = "Geçerli bir sertifika kimliği girin."; return; }
-        try
-        {
-            await State.Api!.RevokeCertificateAsync(certId, RevokeReasonBox.Text.Trim());
-            UsersStatus.Text = "Sertifika iptal edildi.";
-        }
-        catch (Exception ex)
-        {
-            UsersStatus.Text = "Hata: " + ex.Message;
-        }
+        try { await State.Api!.RevokeCertificateAsync(certId, RevokeReasonBox.Text.Trim()); UsersStatus.Text = "Sertifika iptal edildi."; }
+        catch (Exception ex) { UsersStatus.Text = "Hata: " + ex.Message; }
     }
 
-    private bool RequireLogin(System.Windows.Controls.TextBlock status)
+    // ---- 5) Belge imzala (imzacı) ----
+    private void BrowseSignFlashClick(object sender, RoutedEventArgs e)
+    {
+        var dlg = new OpenFolderDialog { Title = "Flash (USB) klasörünü seçin" };
+        if (dlg.ShowDialog() == true) SignFlashBox.Text = dlg.FolderName;
+    }
+
+    private void BrowseSignPdfClick(object sender, RoutedEventArgs e)
+    {
+        var dlg = new OpenFileDialog { Filter = "PDF (*.pdf)|*.pdf" };
+        if (dlg.ShowDialog() == true) SignPdfBox.Text = dlg.FileName;
+    }
+
+    private async void SignDocumentClick(object sender, RoutedEventArgs e)
+    {
+        if (string.IsNullOrWhiteSpace(SignFlashBox.Text)) { SignStatus.Text = "Flash klasörü seçin."; return; }
+        if (!File.Exists(SignPdfBox.Text)) { SignStatus.Text = "Geçerli bir PDF seçin."; return; }
+        var pin = SignPinBox.Password;
+        if (pin.Length != 8 || !pin.All(char.IsDigit)) { SignStatus.Text = "PIN 8 haneli sayı olmalı."; return; }
+        if (!int.TryParse(SignPageBox.Text, out var page) ||
+            !int.TryParse(SignXBox.Text, out var x) || !int.TryParse(SignYBox.Text, out var y) ||
+            !int.TryParse(SignWBox.Text, out var w) || !int.TryParse(SignHBox.Text, out var h))
+        { SignStatus.Text = "Konum değerleri tam sayı olmalı."; return; }
+
+        try
+        {
+            var http = new HttpClient { BaseAddress = new Uri(SignBaseUrlBox.Text.Trim()) };
+            var signing = new SigningService(new ApiClient(http));
+            var pdf = await File.ReadAllBytesAsync(SignPdfBox.Text);
+            var placement = new SignaturePlacement(page, x, y, w, h);
+
+            var result = await signing.SignPdfAsync(SignFlashBox.Text.Trim(), pin, pdf, placement, Path.GetFileName(SignPdfBox.Text));
+
+            var dlg = new SaveFileDialog
+            {
+                Filter = "PDF (*.pdf)|*.pdf",
+                FileName = Path.GetFileNameWithoutExtension(SignPdfBox.Text) + "-imzali.pdf"
+            };
+            if (dlg.ShowDialog() == true)
+            {
+                await File.WriteAllBytesAsync(dlg.FileName, result.SignedPdf);
+                SignStatus.Text = $"İmzalandı ve kaydedildi.\nimza kaydı: {result.SignatureId}\nDosya: {dlg.FileName}";
+            }
+            else
+            {
+                SignStatus.Text = $"İmzalandı (kayıt {result.SignatureId}) ancak dosya kaydedilmedi.";
+            }
+        }
+        catch (System.Security.Cryptography.CryptographicException)
+        {
+            SignStatus.Text = "PIN hatalı veya flash bozuk.";
+        }
+        catch (Exception ex) { SignStatus.Text = "Hata: " + ex.Message; }
+    }
+
+    // ---- Yardımcılar ----
+    private static byte[] ExportCanvasPng(InkCanvas canvas)
+    {
+        var w = (int)Math.Max(1, canvas.ActualWidth);
+        var h = (int)Math.Max(1, canvas.ActualHeight);
+        var rtb = new RenderTargetBitmap(w, h, 96, 96, PixelFormats.Pbgra32);
+        rtb.Render(canvas);
+        var encoder = new PngBitmapEncoder();
+        encoder.Frames.Add(BitmapFrame.Create(rtb));
+        using var ms = new MemoryStream();
+        encoder.Save(ms);
+        return ms.ToArray();
+    }
+
+    private bool RequireLogin(TextBlock status)
     {
         if (State.IsConnected) return true;
         status.Text = "Önce 1. sekmeden giriş yapın.";

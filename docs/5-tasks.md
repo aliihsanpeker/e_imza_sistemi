@@ -67,15 +67,16 @@ Fazlar sırayla ilerler. Her görev tamamlandıkça işaretlenir.
 
 ---
 
-## Faz 4 — Masaüstü: İmzalama
-- [ ] PDF açma + görüntüleme
-- [ ] İmza alanı seçimi (fare ile konum)
-- [ ] **Önce PIN iste** → özel anahtarı çöz
-- [ ] Görsel imzayı yerleştir → nihai PDF üret
-- [ ] Nihai PDF'i imzala (EImza.Core)
-- [ ] Backend'e imza kaydı gönder
-- [ ] İmzalı PDF'i kaydet
-- [ ] İmza geçmişi ekranı
+## Faz 4 — Masaüstü: İmzalama ✅ (motor canlı doğrulandı)
+> `PdfStamper` (PdfSharp + SkiaSharp) + `SigningService`; WPF "Belge İmzala" sekmesi.
+> Tam akış canlı backend'e karşı geçti: imzala → nihai PDF üret → gönder → **nihai PDF'i yükleyerek doğrula valid**; yanlış PIN reddedildi.
+- [x] Görsel imzayı yerleştir → nihai PDF üret (`PdfStamper`; şeffaf PNG beyaz zemine düzleştirilir)
+- [x] PIN ile özel anahtarı çöz (yanlış PIN reddedilir)
+- [x] Nihai PDF'i imzala (EImza.Core) + backend'e imza kaydı gönder
+- [x] İmzalı PDF'i kaydet (WPF)
+- [x] Admin panelde imza çizim alanı (InkCanvas) + dosyadan yükleme
+- [ ] PDF önizleme + fare ile konum seçimi (şimdilik sayısal konum; ileride)
+- [ ] İmza geçmişi ekranı (ileride)
 
 ---
 

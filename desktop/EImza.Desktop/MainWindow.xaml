@@ -1,7 +1,7 @@
 ﻿<Window x:Class="EImza.Desktop.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="E-İmza Yönetim (Admin)" Height="620" Width="820">
+        Title="E-İmza (Admin ve İmzalama)" Height="700" Width="860">
     <Grid Margin="12">
         <TabControl>
             <!-- 1) GİRİŞ -->
@@ -13,7 +13,7 @@
                     <TextBox x:Name="UsernameBox" Text="admin" Margin="0,2,0,10"/>
                     <TextBlock Text="Parola" FontWeight="Bold"/>
                     <PasswordBox x:Name="PasswordBox1" Margin="0,2,0,10"/>
-                    <Button x:Name="LoginButton" Content="Giriş Yap" Width="120" HorizontalAlignment="Left" Click="LoginClick"/>
+                    <Button Content="Giriş Yap" Width="120" HorizontalAlignment="Left" Click="LoginClick"/>
                     <TextBlock x:Name="LoginStatus" Margin="0,10,0,0" TextWrapping="Wrap" Foreground="#444"/>
                 </StackPanel>
             </TabItem>
@@ -21,7 +21,7 @@
             <!-- 2) KÖK CA -->
             <TabItem Header="2. Kök CA">
                 <StackPanel Margin="16" MaxWidth="620" HorizontalAlignment="Left">
-                    <TextBlock Text="Kök CA, bu bilgisayarda üretilir ve PFX olarak saklanır. Özel anahtarı sunucuya gitmez; sunucuya yalnızca açık sertifika kaydedilir."
+                    <TextBlock Text="Kök CA bu bilgisayarda üretilir, PFX olarak saklanır; özel anahtarı sunucuya gitmez, sunucuya yalnızca açık sertifika kaydedilir."
                                TextWrapping="Wrap" Foreground="#666" Margin="0,0,0,12"/>
                     <TextBlock Text="CA adı" FontWeight="Bold"/>
                     <TextBox x:Name="CaNameBox" Text="EImza Kök CA" Margin="0,2,0,10"/>
@@ -42,31 +42,38 @@
 
             <!-- 3) KULLANICI KAYDI -->
             <TabItem Header="3. Kullanıcı Kaydı">
-                <StackPanel Margin="16" MaxWidth="620" HorizontalAlignment="Left">
-                    <TextBlock Text="Önce 2. sekmede kök CA oluşturulmuş/yüklenmiş olmalı." Foreground="#666" Margin="0,0,0,12" TextWrapping="Wrap"/>
-                    <TextBlock Text="Ad soyad" FontWeight="Bold"/>
-                    <TextBox x:Name="FullNameBox" Margin="0,2,0,8"/>
-                    <TextBlock Text="Kurum kimliği (no)" FontWeight="Bold"/>
-                    <TextBox x:Name="IdentifierBox" Margin="0,2,0,8"/>
-                    <TextBlock Text="E-posta" FontWeight="Bold"/>
-                    <TextBox x:Name="EmailBox" Margin="0,2,0,8"/>
-                    <TextBlock Text="8 haneli PIN" FontWeight="Bold"/>
-                    <PasswordBox x:Name="PinBox" Margin="0,2,0,8"/>
-                    <TextBlock Text="Geçerlilik (yıl)" FontWeight="Bold"/>
-                    <TextBox x:Name="ValidityBox" Text="2" Margin="0,2,0,8"/>
-                    <TextBlock Text="Görsel imza dosyası (png, opsiyonel)" FontWeight="Bold"/>
-                    <DockPanel Margin="0,2,0,8">
-                        <Button DockPanel.Dock="Right" Content="..." Width="36" Margin="6,0,0,0" Click="BrowseVisualClick"/>
-                        <TextBox x:Name="VisualPathBox"/>
-                    </DockPanel>
-                    <TextBlock Text="Flash (USB) klasörü" FontWeight="Bold"/>
-                    <DockPanel Margin="0,2,0,12">
-                        <Button DockPanel.Dock="Right" Content="..." Width="36" Margin="6,0,0,0" Click="BrowseFlashClick"/>
-                        <TextBox x:Name="FlashPathBox"/>
-                    </DockPanel>
-                    <Button Content="Kullanıcı Oluştur ve Flash Hazırla" Width="260" HorizontalAlignment="Left" Click="EnrollClick"/>
-                    <TextBlock x:Name="EnrollStatus" Margin="0,12,0,0" TextWrapping="Wrap" Foreground="#444"/>
-                </StackPanel>
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="16" MaxWidth="640" HorizontalAlignment="Left">
+                        <TextBlock Text="Önce 2. sekmede kök CA oluşturulmuş/yüklenmiş olmalı." Foreground="#666" Margin="0,0,0,12" TextWrapping="Wrap"/>
+                        <TextBlock Text="Ad soyad" FontWeight="Bold"/>
+                        <TextBox x:Name="FullNameBox" Margin="0,2,0,8"/>
+                        <TextBlock Text="Kurum kimliği (no)" FontWeight="Bold"/>
+                        <TextBox x:Name="IdentifierBox" Margin="0,2,0,8"/>
+                        <TextBlock Text="E-posta" FontWeight="Bold"/>
+                        <TextBox x:Name="EmailBox" Margin="0,2,0,8"/>
+                        <TextBlock Text="8 haneli PIN" FontWeight="Bold"/>
+                        <PasswordBox x:Name="PinBox" Margin="0,2,0,8"/>
+                        <TextBlock Text="Geçerlilik (yıl)" FontWeight="Bold"/>
+                        <TextBox x:Name="ValidityBox" Text="2" Margin="0,2,0,8"/>
+                        <TextBlock Text="Görsel imza — dosyadan yükle (png/jpg)" FontWeight="Bold"/>
+                        <DockPanel Margin="0,2,0,8">
+                            <Button DockPanel.Dock="Right" Content="..." Width="36" Margin="6,0,0,0" Click="BrowseVisualClick"/>
+                            <TextBox x:Name="VisualPathBox"/>
+                        </DockPanel>
+                        <TextBlock Text="...veya imzayı buraya çizin (çizim varsa dosyanın yerine kullanılır)" FontWeight="Bold"/>
+                        <Border BorderBrush="#AAA" BorderThickness="1" Margin="0,4,0,4" Height="120">
+                            <InkCanvas x:Name="SignatureCanvas" Background="White"/>
+                        </Border>
+                        <Button Content="Çizimi Temizle" Width="120" HorizontalAlignment="Left" Click="ClearCanvasClick" Margin="0,0,0,10"/>
+                        <TextBlock Text="Flash (USB) klasörü" FontWeight="Bold"/>
+                        <DockPanel Margin="0,2,0,12">
+                            <Button DockPanel.Dock="Right" Content="..." Width="36" Margin="6,0,0,0" Click="BrowseFlashClick"/>
+                            <TextBox x:Name="FlashPathBox"/>
+                        </DockPanel>
+                        <Button Content="Kullanıcı Oluştur ve Flash Hazırla" Width="260" HorizontalAlignment="Left" Click="EnrollClick"/>
+                        <TextBlock x:Name="EnrollStatus" Margin="0,12,0,0" TextWrapping="Wrap" Foreground="#444"/>
+                    </StackPanel>
+                </ScrollViewer>
             </TabItem>
 
             <!-- 4) KULLANICILAR / İPTAL -->
@@ -86,6 +93,44 @@
                     </StackPanel>
                     <DataGrid x:Name="UsersGrid" IsReadOnly="True" AutoGenerateColumns="True"/>
                 </DockPanel>
+            </TabItem>
+
+            <!-- 5) BELGE İMZALA (imzacı) -->
+            <TabItem Header="5. Belge İmzala">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="16" MaxWidth="640" HorizontalAlignment="Left">
+                        <TextBlock Text="İmzacı akışı: flash + PIN ile bir PDF imzalanır. Giriş gerektirmez." Foreground="#666" Margin="0,0,0,12" TextWrapping="Wrap"/>
+                        <TextBlock Text="Sunucu adresi" FontWeight="Bold"/>
+                        <TextBox x:Name="SignBaseUrlBox" Text="http://localhost:5080" Margin="0,2,0,8"/>
+                        <TextBlock Text="Flash (USB) klasörü" FontWeight="Bold"/>
+                        <DockPanel Margin="0,2,0,8">
+                            <Button DockPanel.Dock="Right" Content="..." Width="36" Margin="6,0,0,0" Click="BrowseSignFlashClick"/>
+                            <TextBox x:Name="SignFlashBox"/>
+                        </DockPanel>
+                        <TextBlock Text="8 haneli PIN" FontWeight="Bold"/>
+                        <PasswordBox x:Name="SignPinBox" Margin="0,2,0,8"/>
+                        <TextBlock Text="İmzalanacak PDF" FontWeight="Bold"/>
+                        <DockPanel Margin="0,2,0,8">
+                            <Button DockPanel.Dock="Right" Content="..." Width="36" Margin="6,0,0,0" Click="BrowseSignPdfClick"/>
+                            <TextBox x:Name="SignPdfBox"/>
+                        </DockPanel>
+                        <TextBlock Text="İmza konumu (PDF puntosu; başlangıç sol-üst)" FontWeight="Bold" Margin="0,4,0,2"/>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="Sayfa" VerticalAlignment="Center"/>
+                            <TextBox x:Name="SignPageBox" Text="1" Width="44" Margin="4,0,12,0"/>
+                            <TextBlock Text="X" VerticalAlignment="Center"/>
+                            <TextBox x:Name="SignXBox" Text="350" Width="54" Margin="4,0,12,0"/>
+                            <TextBlock Text="Y" VerticalAlignment="Center"/>
+                            <TextBox x:Name="SignYBox" Text="700" Width="54" Margin="4,0,12,0"/>
+                            <TextBlock Text="En" VerticalAlignment="Center"/>
+                            <TextBox x:Name="SignWBox" Text="180" Width="54" Margin="4,0,12,0"/>
+                            <TextBlock Text="Boy" VerticalAlignment="Center"/>
+                            <TextBox x:Name="SignHBox" Text="60" Width="54" Margin="4,0,0,0"/>
+                        </StackPanel>
+                        <Button Content="İmzala ve Kaydet" Width="180" HorizontalAlignment="Left" Margin="0,12,0,0" Click="SignDocumentClick"/>
+                        <TextBlock x:Name="SignStatus" Margin="0,12,0,0" TextWrapping="Wrap" Foreground="#444"/>
+                    </StackPanel>
+                </ScrollViewer>
             </TabItem>
         </TabControl>
     </Grid>
