@@ -93,6 +93,13 @@ public class ApiClient
         }
     }
 
+    /// <summary>Parolayı değiştirir (ilk girişte zorunlu). Başarılıysa must_change kalkar.</summary>
+    public async Task ChangePasswordAsync(string currentPassword, string newPassword)
+    {
+        var resp = await http.PostAsJsonAsync("/api/auth/change-password", new { currentPassword, newPassword });
+        await EnsureOkAsync(resp);
+    }
+
     public async Task RegisterCaAsync(string name, string certificatePem)
     {
         var resp = await http.PostAsJsonAsync("/api/ca-certificates", new { name, certificatePem });
@@ -138,6 +145,14 @@ public class ApiClient
             new { documentHash, signatureValue, certificateId, documentName, signedAtClient });
         await EnsureOkAsync(resp);
         return (await resp.Content.ReadFromJsonAsync<IdResult>())!.Id;
+    }
+
+    /// <summary>İmzacının kendi imza geçmişi (flash'teki sertifika kimliğiyle; giriş gerektirmez).</summary>
+    public async Task<IReadOnlyList<SignatureResult>> ListMySignaturesAsync(Guid certificateId)
+    {
+        var resp = await http.GetAsync($"/api/signatures/mine?certificateId={certificateId}");
+        await EnsureOkAsync(resp);
+        return await resp.Content.ReadFromJsonAsync<List<SignatureResult>>() ?? [];
     }
 
     public async Task RevokeCertificateAsync(Guid certificateId, string reason)

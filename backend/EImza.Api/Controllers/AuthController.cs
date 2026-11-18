@@ -12,24 +12,40 @@ namespace EImza.Api.Controllers;
 
 [ApiController]
 [Route("api/auth")]
-public class AuthController(EImzaDbContext db, TokenService tokens, IActivityLogger log) : ControllerBase
+public class AuthController(EImzaDbContext db, TokenService tokens, IActivityLogger log, LoginThrottle throttle) : ControllerBase
 {
     private string? Ip => HttpContext.Connection.RemoteIpAddress?.ToString();
 
     [HttpPost("login")]
     public async Task<IActionResult> Login([FromBody] LoginRequest req)
     {
+        var username = req.Username ?? "";
+
+        // Kaba kuvvet koruması: çok sayıda hatalı denemeden sonra geçici kilit.
+        if (throttle.IsLocked(username, out var retryAfter))
+        {
+            Response.Headers.RetryAfter = retryAfter.ToString();
+            await log.WriteAsync("anonymous", null, "login_locked", target: username, ip: Ip);
+            return StatusCode(StatusCodes.Status429TooManyRequests, new { error = new
+            {
+                code = "too_many_attempts",
+                message = $"Çok fazla hatalı deneme. {retryAfter} saniye sonra tekrar deneyin."
+            } });
+        }
+
         var user = await db.Users.FirstOrDefaultAsync(u =>
-            u.Username == req.Username &&
+            u.Username == username &&
             (u.Role == Roles.Admin || u.Role == Roles.SuperAdmin) &&
             u.Status == "active");
 
         if (user?.PasswordHash is null || !PasswordHasher.Verify(req.Password, user.PasswordHash))
         {
-            await log.WriteAsync("anonymous", null, "login_failed", target: req.Username, ip: Ip);
+            throttle.RegisterFailure(username);
+            await log.WriteAsync("anonymous", null, "login_failed", target: username, ip: Ip);
             return Unauthorized(new { error = new { code = "invalid_credentials", message = "Kullanıcı adı veya parola hatalı." } });
         }
 
+        throttle.Reset(username);
         var token = tokens.CreateAdminToken(user);
         await log.WriteAsync(user.Role, user.Id, "login", ip: Ip, actorName: user.Username);
         return Ok(new LoginResponse(token, user.MustChangePassword, user.Role));

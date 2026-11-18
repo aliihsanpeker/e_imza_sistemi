@@ -52,4 +52,11 @@ public class SigningService(ApiClient api)
         using var doc = JsonDocument.Parse(userInfoJson);
         return doc.RootElement.GetProperty("certificateId").GetGuid();
     }
+
+    /// <summary>Flash'tan sertifika kimliğini okur (PIN gerektirmez; imza geçmişi için).</summary>
+    public static Guid ReadCertificateId(string flashDirectory)
+    {
+        var bundle = FlashStore.Read(flashDirectory);
+        return ExtractCertificateId(bundle.UserInfoJson);
+    }
 }

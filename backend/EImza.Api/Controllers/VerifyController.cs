@@ -15,13 +15,21 @@ public class VerifyController(EImzaDbContext db, IActivityLogger log) : Controll
 {
     private string? Ip => HttpContext.Connection.RemoteIpAddress?.ToString();
 
-    /// <summary>PDF yükleyerek doğrulama (herkese açık).</summary>
+    private const long MaxFileBytes = 20 * 1024 * 1024; // 20 MiB
+
+    /// <summary>PDF yükleyerek doğrulama (herkese açık). Dosya boyutu 20 MiB ile sınırlı.</summary>
     [HttpPost]
     [Consumes("multipart/form-data")]
+    [RequestSizeLimit(MaxFileBytes)]
+    [RequestFormLimits(MultipartBodyLengthLimit = MaxFileBytes)]
     public async Task<ActionResult<VerifyResponse>> VerifyFile(IFormFile file)
     {
         if (file is null || file.Length == 0)
             return BadRequest(new { error = new { code = "no_file", message = "Dosya gönderilmedi." } });
+
+        if (file.Length > MaxFileBytes)
+            return StatusCode(StatusCodes.Status413PayloadTooLarge,
+                new { error = new { code = "file_too_large", message = "Dosya çok büyük (en fazla 20 MB)." } });
 
         using var ms = new MemoryStream();
         await file.CopyToAsync(ms);

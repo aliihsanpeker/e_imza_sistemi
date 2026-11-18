@@ -20,6 +20,7 @@ public class TokenService(IConfiguration config)
             new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
             new Claim(ClaimTypes.Name, user.Username ?? string.Empty),
             new Claim(ClaimTypes.Role, user.Role),
+            new Claim("must_change_pwd", user.MustChangePassword ? "true" : "false"),
         };
 
         var token = new JwtSecurityToken(

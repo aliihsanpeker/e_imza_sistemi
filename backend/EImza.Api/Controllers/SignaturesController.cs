@@ -1,8 +1,10 @@
+using EImza.Api.Auth;
 using EImza.Api.Data;
 using EImza.Api.Data.Entities;
 using EImza.Api.Dtos;
 using EImza.Api.Services;
 using EImza.Core.Crypto;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -74,12 +76,31 @@ public class SignaturesController(EImzaDbContext db, IActivityLogger log) : Cont
             new SignatureResponse(entity.Id, entity.DocumentHash, entity.UserId, entity.DocumentName, entity.SignedAtClient, entity.RecordedAt));
     }
 
-    /// <summary>Bir kullanıcının imza geçmişi (kayıtlar gizli değildir).</summary>
+    /// <summary>Bir kullanıcının imza geçmişi — yalnızca admin/süper admin (gizlilik).</summary>
+    [Authorize(Roles = Roles.AdminOrSuperAdmin)]
     [HttpGet]
     public async Task<ActionResult<IEnumerable<SignatureResponse>>> ListByUser([FromQuery] Guid userId)
     {
         var list = await db.Signatures
             .Where(s => s.UserId == userId)
+            .OrderByDescending(s => s.RecordedAt)
+            .Select(s => new SignatureResponse(s.Id, s.DocumentHash, s.UserId, s.DocumentName, s.SignedAtClient, s.RecordedAt))
+            .ToListAsync();
+        return Ok(list);
+    }
+
+    /// <summary>
+    /// İmzacının kendi geçmişi: flash'teki sertifika kimliğiyle sorgular (giriş gerektirmez;
+    /// certificateId, flash sahibinin elindeki yetenektir). Yalnızca o sertifikanın kayıtları döner.
+    /// </summary>
+    [HttpGet("mine")]
+    public async Task<ActionResult<IEnumerable<SignatureResponse>>> ListMine([FromQuery] Guid certificateId)
+    {
+        if (certificateId == Guid.Empty)
+            return BadRequest(new { error = new { code = "no_certificate", message = "Sertifika kimliği gerekli." } });
+
+        var list = await db.Signatures
+            .Where(s => s.CertificateId == certificateId)
             .OrderByDescending(s => s.RecordedAt)
             .Select(s => new SignatureResponse(s.Id, s.DocumentHash, s.UserId, s.DocumentName, s.SignedAtClient, s.RecordedAt))
             .ToListAsync();

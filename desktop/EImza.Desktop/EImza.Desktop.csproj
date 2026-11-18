@@ -1,6 +1,10 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
+    <PackageReference Include="PDFtoImage" Version="4.0.1" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\..\shared\EImza.Core\EImza.Core.csproj" />
     <ProjectReference Include="..\EImza.Desktop.Core\EImza.Desktop.Core.csproj" />
   </ItemGroup>

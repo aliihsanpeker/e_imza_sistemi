@@ -1,4 +1,5 @@
 using System.Text;
+using EImza.Api.Auth;
 using EImza.Api.Data;
 using EImza.Api.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -7,8 +8,9 @@ using Microsoft.IdentityModel.Tokens;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Servisler
-builder.Services.AddControllers();
+// Servisler — ilk-giriş parola değişimi tüm yetkili uçlarda zorlanır.
+builder.Services.AddControllers(options =>
+    options.Filters.Add<PasswordChangeGuardFilter>());
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 
@@ -19,6 +21,8 @@ builder.Services.AddDbContext<EImzaDbContext>(opt =>
 
 // Uygulama servisleri
 builder.Services.AddHttpContextAccessor();
+builder.Services.AddMemoryCache();
+builder.Services.AddSingleton<LoginThrottle>();
 builder.Services.AddScoped<TokenService>();
 builder.Services.AddScoped<IActivityLogger, ActivityLogger>();
 

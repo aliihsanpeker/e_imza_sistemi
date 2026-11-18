@@ -10,10 +10,13 @@
 4. **Her işlem loglanır.** İnkâr edilemezlik ve kötüye kullanım tespiti için.
 
 ## Kimlik doğrulama
-- **Admin:** kullanıcı adı + parola (Argon2id ile saklanır). Oturum JWT/Bearer.
+- **Admin / süper admin:** kullanıcı adı + parola (Argon2id ile saklanır). Oturum JWT/Bearer.
+  - **İlk-giriş parola değişimi zorunlu (sunucuda zorlanır):** başlangıç parolası
+    değiştirilene dek diğer tüm yetkili uçlar `403 password_change_required` döner.
+  - **Kaba kuvvet koruması:** 5 ard arda hatalı denemeden sonra 15 dk kilit (`429`).
 - **İmzacı:** flash (özel anahtar) + 8 haneli PIN. İmza kaydı backend'de açık
   anahtarla doğrulandığı için ayrıca kimlik ispatı imzanın kendisinden gelir.
-- **Doğrulayıcı:** anonim.
+- **Doğrulayıcı:** anonim. `/verify` dosya boyutu 20 MB ile sınırlı (DoS'a karşı).
 
 ## Özel anahtarın korunması (flash)
 - Özel anahtar flash'te açık değildir: PIN → **Argon2id** (yavaş KDF) →

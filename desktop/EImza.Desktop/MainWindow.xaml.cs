@@ -2,6 +2,7 @@
 using System.Net.Http;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using EImza.Core.Pki;
@@ -13,6 +14,7 @@ namespace EImza.Desktop;
 public partial class MainWindow : Window
 {
     private AppState State => AppState.Current;
+    private string _loginPassword = "";
 
     public MainWindow()
     {
@@ -25,18 +27,51 @@ public partial class MainWindow : Window
         try
         {
             State.Connect(BaseUrlBox.Text.Trim());
-            var result = await State.Api!.LoginAsync(UsernameBox.Text.Trim(), PasswordBox1.Password);
+            _loginPassword = PasswordBox1.Password;
+            var result = await State.Api!.LoginAsync(UsernameBox.Text.Trim(), _loginPassword);
 
-            // "Adminler" sekmesi yalnızca süper admine; "Loglar" admin + süper admine görünür.
-            AdminTab.Visibility = State.Api.IsSuperAdmin ? Visibility.Visible : Visibility.Collapsed;
-            LogTab.Visibility = Visibility.Visible;
+            if (result.MustChangePassword)
+            {
+                // Sunucu da diğer işlemleri bloklar; önce parola değiştirilmeli.
+                ChangePwPanel.Visibility = Visibility.Visible;
+                AdminTab.Visibility = Visibility.Collapsed;
+                LogTab.Visibility = Visibility.Collapsed;
+                LoginStatus.Text = "Giriş başarılı ancak başlangıç parolası değiştirilmeden işlem yapılamaz.";
+                return;
+            }
 
+            ApplyRoleTabs();
             var roleLabel = State.Api.IsSuperAdmin ? "süper admin" : "admin";
-            LoginStatus.Text = result.MustChangePassword
-                ? $"Giriş başarılı ({roleLabel}). (Not: başlangıç parolasını değiştirmeniz önerilir.)"
-                : $"Giriş başarılı ({roleLabel}).";
+            LoginStatus.Text = $"Giriş başarılı ({roleLabel}).";
         }
         catch (Exception ex) { LoginStatus.Text = "Giriş başarısız: " + ex.Message; }
+    }
+
+    private void ApplyRoleTabs()
+    {
+        // "Adminler" yalnızca süper admine; "Loglar" admin + süper admine görünür.
+        AdminTab.Visibility = State.Api!.IsSuperAdmin ? Visibility.Visible : Visibility.Collapsed;
+        LogTab.Visibility = Visibility.Visible;
+    }
+
+    private async void ChangePasswordClick(object sender, RoutedEventArgs e)
+    {
+        var pw = NewPasswordBox.Password;
+        if (pw.Length < 8) { ChangePwStatus.Text = "Yeni parola en az 8 karakter olmalı."; return; }
+        if (pw != NewPasswordBox2.Password) { ChangePwStatus.Text = "Parolalar eşleşmiyor."; return; }
+        try
+        {
+            await State.Api!.ChangePasswordAsync(_loginPassword, pw);
+            // Yeni token almak için yeni parolayla tekrar giriş yap (must_change kalkar).
+            _loginPassword = pw;
+            await State.Api.LoginAsync(UsernameBox.Text.Trim(), pw);
+            ChangePwPanel.Visibility = Visibility.Collapsed;
+            NewPasswordBox.Clear(); NewPasswordBox2.Clear();
+            ApplyRoleTabs();
+            LoginStatus.Text = "Parola değiştirildi. Artık tüm işlemleri yapabilirsiniz.";
+            ChangePwStatus.Text = "";
+        }
+        catch (Exception ex) { ChangePwStatus.Text = "Değiştirilemedi: " + ex.Message; }
     }
 
     // ---- 2) Kök CA ----
@@ -246,6 +281,83 @@ public partial class MainWindow : Window
             AdminManageStatus.Text = $"Yeni geçici parola: {result.TempPassword}\nKişiye elden verin; ilk girişte değiştirmesi gerekir.";
         }
         catch (Exception ex) { AdminManageStatus.Text = "Hata: " + ex.Message; }
+    }
+
+    private async void LoadMyHistoryClick(object sender, RoutedEventArgs e)
+    {
+        if (string.IsNullOrWhiteSpace(SignFlashBox.Text)) { MyHistoryStatus.Text = "Önce flash klasörünü seçin."; return; }
+        try
+        {
+            var certId = SigningService.ReadCertificateId(SignFlashBox.Text.Trim());
+            var http = new HttpClient { BaseAddress = new Uri(SignBaseUrlBox.Text.Trim()) };
+            var api = new ApiClient(http);
+            MyHistoryGrid.ItemsSource = await api.ListMySignaturesAsync(certId);
+            MyHistoryStatus.Text = "";
+        }
+        catch (Exception ex) { MyHistoryStatus.Text = "Hata: " + ex.Message; }
+    }
+
+    // ---- PDF önizleme + fareyle konum ----
+    private bool _previewDragging;
+
+    private void OpenPreviewClick(object sender, RoutedEventArgs e)
+    {
+        if (!File.Exists(SignPdfBox.Text)) { PreviewStatus.Text = "Önce geçerli bir PDF seçin."; return; }
+        if (!int.TryParse(SignPageBox.Text, out var page) || page < 1) { PreviewStatus.Text = "Sayfa numarası geçersiz."; return; }
+        try
+        {
+            var pdf = File.ReadAllBytes(SignPdfBox.Text);
+            var img = PdfPreview.RenderPage(pdf, page - 1);
+            PreviewImage.Source = img;
+            PreviewCanvas.Width = img.PixelWidth;
+            PreviewCanvas.Height = img.PixelHeight;
+            SetRectFromNumeric();
+            PlacementRect.Visibility = Visibility.Visible;
+            PreviewStatus.Text = $"Sayfa {page} • {img.PixelWidth}×{img.PixelHeight}px. İmza kutusunu sürükleyerek konumlandırın.";
+        }
+        catch (Exception ex) { PreviewStatus.Text = "Önizleme açılamadı: " + ex.Message; }
+    }
+
+    private void SetRectFromNumeric()
+    {
+        if (!double.TryParse(SignXBox.Text, out var x)) x = 0;
+        if (!double.TryParse(SignYBox.Text, out var y)) y = 0;
+        if (!double.TryParse(SignWBox.Text, out var w) || w <= 0) w = 180;
+        if (!double.TryParse(SignHBox.Text, out var h) || h <= 0) h = 60;
+        PlacementRect.Width = w * PdfPreview.PixelsPerPoint;
+        PlacementRect.Height = h * PdfPreview.PixelsPerPoint;
+        Canvas.SetLeft(PlacementRect, x * PdfPreview.PixelsPerPoint);
+        Canvas.SetTop(PlacementRect, y * PdfPreview.PixelsPerPoint);
+    }
+
+    private void MoveRectTo(Point p)
+    {
+        var left = Math.Max(0, Math.Min(p.X - PlacementRect.Width / 2, PreviewCanvas.Width - PlacementRect.Width));
+        var top = Math.Max(0, Math.Min(p.Y - PlacementRect.Height / 2, PreviewCanvas.Height - PlacementRect.Height));
+        Canvas.SetLeft(PlacementRect, left);
+        Canvas.SetTop(PlacementRect, top);
+        SignXBox.Text = Math.Round(left * PdfPreview.PointsPerPixel).ToString();
+        SignYBox.Text = Math.Round(top * PdfPreview.PointsPerPixel).ToString();
+    }
+
+    private void PlacementMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (PreviewImage.Source is null) return;
+        _previewDragging = true;
+        PlacementRect.Visibility = Visibility.Visible;
+        MoveRectTo(e.GetPosition(PreviewCanvas));
+        PreviewCanvas.CaptureMouse();
+    }
+
+    private void PlacementMouseMove(object sender, MouseEventArgs e)
+    {
+        if (_previewDragging) MoveRectTo(e.GetPosition(PreviewCanvas));
+    }
+
+    private void PlacementMouseUp(object sender, MouseButtonEventArgs e)
+    {
+        _previewDragging = false;
+        PreviewCanvas.ReleaseMouseCapture();
     }
 
     // ---- 7) Loglar ----

@@ -75,8 +75,8 @@ Fazlar sırayla ilerler. Her görev tamamlandıkça işaretlenir.
 - [x] Nihai PDF'i imzala (EImza.Core) + backend'e imza kaydı gönder
 - [x] İmzalı PDF'i kaydet (WPF)
 - [x] Admin panelde imza çizim alanı (InkCanvas) + dosyadan yükleme
-- [ ] PDF önizleme + fare ile konum seçimi (şimdilik sayısal konum; ileride)
-- [ ] İmza geçmişi ekranı (ileride)
+- [x] PDF önizleme + fare ile konum seçimi (PDFtoImage; kutuyu sürükle, X/Y otomatik)
+- [x] İmza geçmişi ekranı ("İmza Geçmişim"; flash'teki sertifika ile `/api/signatures/mine`)
 
 ---
 
@@ -85,7 +85,7 @@ Fazlar sırayla ilerler. Her görev tamamlandıkça işaretlenir.
 - [x] PDF yükleme arayüzü
 - [x] Backend doğrulama çağrısı (`/api/verify`, CORS ile)
 - [x] Sonuç ekranı (geçerli / geçersiz / bulunamadı) + imzalayan + tarih
-- [ ] Hata/edge durumları detaylandırma (bozuk/çok büyük dosya) — temel hata gösterimi var
+- [x] Hata/edge durumları: PDF tipi + boyut (20 MB) doğrulaması, backend hata mesajı, ağ hatası
 
 ---
 
@@ -125,6 +125,17 @@ Fazlar sırayla ilerler. Her görev tamamlandıkça işaretlenir.
 - [x] Masaüstü imzadan önce bağlantıyı doğrular; yoksa imza atmaz ("Belge İMZALANMADI")
 - [x] İmza kaydında idempotency (çift gönderimde tek kayıt)
 - [x] Testler: health+DB, log makine/aktör adı, yetki (401), idempotency
+
+---
+
+## Faz 6.7 — Güvenlik Sertleştirme ✅ (testlerle doğrulandı)
+> Backend entegrasyon testleri: 15 test (EImza.Api.Tests). Üretime geçmeden önceki kod işleri.
+- [x] İlk-giriş parola değişimi **sunucuda zorlanır** (token claim + global filter; değişene dek 403)
+- [x] Masaüstü: zorunlu parola değiştirme paneli + sonrası otomatik yeniden giriş
+- [x] Admin login kaba kuvvet koruması (5 hatalı deneme → 15 dk kilit, 429)
+- [x] `GET /api/signatures` artık admin/süper admin yetkili (gizlilik); imzacı için `GET /api/signatures/mine`
+- [x] `/api/verify` dosya boyutu limiti (20 MB, 413)
+- [x] Testler: parola zorlama 403, change-password bloklanmaz, login kilidi 429, imza listeleme 401/200
 
 ---
 

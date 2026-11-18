@@ -22,9 +22,14 @@ Veritabanı bağlantısını da test eder. İmzalama öncesi istemci bu uca baka
 Yanıt: `{ "token": "<jwt>", "mustChangePassword": false, "role": "super_admin" }`
 > `role`: `"super_admin"` veya `"admin"`. Masaüstü, "Adminler" sekmesini yalnızca
 > süper admine buna göre gösterir.
+> **Kaba kuvvet koruması:** 5 ard arda hatalı denemeden sonra kullanıcı adı 15 dk
+> kilitlenir → `429 Too Many Requests` (`Retry-After` başlığıyla).
+> **İlk-giriş zorlaması:** `mustChangePassword=true` iken token verilir ama parola
+> değiştirilene dek diğer tüm yetkili uçlar `403 password_change_required` döner.
 
 ### `POST /api/auth/change-password` 🔒admin/süper admin
 İstek: `{ "currentPassword": "...", "newPassword": "..." }`
+> `mustChangePassword` iken izin verilen tek yetkili uç budur.
 
 ---
 
@@ -96,15 +101,20 @@ Yanıt: `{ "id": "<uuid>", "status": "recorded" }`
 > açılmaz; mevcut kayıt `200 OK` ile döner (ilk kayıt `201`). Yanıt kaybolup istemci
 > tekrar denediğinde çift kayıt oluşmaz.
 
-### `GET /api/signatures/mine` 🔒imzacı
-Kendi imza geçmişi.
+### `GET /api/signatures?userId=<uuid>` 🔒admin/süper admin
+Bir kullanıcının imza geçmişi (gizlilik: yalnızca yöneticiler).
+
+### `GET /api/signatures/mine?certificateId=<uuid>` (imzacı)
+İmzacının kendi geçmişi. Kimlik, flash'teki `certificateId` ile (giriş gerektirmez;
+yalnızca o sertifikanın kayıtları döner).
 
 ---
 
 ## Doğrulama (açık, herkese)
 ### `POST /api/verify`
 İki yoldan biri:
-- Dosya yükleme (multipart): `file=<pdf>` → backend hash'i kendi hesaplar
+- Dosya yükleme (multipart): `file=<pdf>` → backend hash'i kendi hesaplar.
+  **Boyut limiti 20 MB;** aşılırsa `413 Payload Too Large`.
 - veya `{ "documentHash": "<sha256-hex>" }`
 
 Yanıt:

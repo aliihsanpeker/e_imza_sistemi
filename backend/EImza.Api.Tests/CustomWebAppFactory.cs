@@ -34,7 +34,7 @@ public class CustomWebAppFactory : WebApplicationFactory<Program>
     }
 
     /// <summary>Verilen rol için geçerli bir admin JWT üretir (test kolaylığı).</summary>
-    public string TokenFor(string role, Guid? id = null)
+    public string TokenFor(string role, Guid? id = null, bool mustChangePassword = false)
     {
         using var scope = Services.CreateScope();
         var tokens = scope.ServiceProvider.GetRequiredService<TokenService>();
@@ -43,6 +43,7 @@ public class CustomWebAppFactory : WebApplicationFactory<Program>
             Id = id ?? Guid.NewGuid(),
             Username = "test-" + role,
             Role = role,
+            MustChangePassword = mustChangePassword,
         });
     }
 
