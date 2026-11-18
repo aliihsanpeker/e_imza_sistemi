@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { verifyDocument, MAX_FILE_BYTES, type VerifyResult } from "../api";
 
 /** Seçilen dosyayı yüklemeden önce yerelde doğrular: tip + boyut. */
@@ -10,10 +10,10 @@ function validateFile(f: File): string | null {
   return null;
 }
 
-const LABELS: Record<string, { title: string; cls: string }> = {
-  valid: { title: "✓ Belge geçerli", cls: "result result--valid" },
-  invalid: { title: "✗ Belge geçersiz", cls: "result result--invalid" },
-  not_found: { title: "⚠ Kayıt bulunamadı", cls: "result result--notfound" },
+const STAMP: Record<string, { title: string; stamp: string; cls: string }> = {
+  valid: { title: "Belge geçerli", stamp: "GEÇERLİ", cls: "result--valid" },
+  invalid: { title: "Belge geçersiz", stamp: "GEÇERSİZ", cls: "result--invalid" },
+  not_found: { title: "Kayıt bulunamadı", stamp: "YOK", cls: "result--notfound" },
 };
 
 export default function VerifyPage() {
@@ -21,6 +21,8 @@ export default function VerifyPage() {
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<VerifyResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [drag, setDrag] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   function onSelect(f: File | null) {
     setResult(null);
@@ -39,10 +41,7 @@ export default function VerifyPage() {
   async function onVerify() {
     if (!file) return;
     const problem = validateFile(file);
-    if (problem) {
-      setError(problem);
-      return;
-    }
+    if (problem) return setError(problem);
     setLoading(true);
     setResult(null);
     setError(null);
@@ -55,41 +54,87 @@ export default function VerifyPage() {
     }
   }
 
-  const label = result ? LABELS[result.result] : null;
+  const label = result ? STAMP[result.result] : null;
 
   return (
-    <section className="card">
-      <h2>Belge Doğrula</h2>
-      <p className="muted">İmzalı bir PDF yükleyin; belgenin gerçekliğini ve imzadan sonra değiştirilmediğini kontrol edelim.</p>
+    <div className="container page">
+      <header className="page-head center">
+        <h1 className="rule-gold center">Belge Doğrula</h1>
+        <p>
+          İmzalı bir PDF yükleyin; belgenin gerçekliğini ve imzadan sonra
+          değiştirilmediğini kontrol edelim. Yüklediğiniz dosya yalnızca özeti
+          hesaplanmak için kullanılır.
+        </p>
+      </header>
 
-      <label className="file-field">
-        <input
-          type="file"
-          accept="application/pdf"
-          onChange={(e) => onSelect(e.target.files?.[0] ?? null)}
-        />
-        <span>{file ? file.name : "PDF seçin…"}</span>
-      </label>
-
-      <button className="btn" onClick={onVerify} disabled={!file || loading}>
-        {loading ? "Doğrulanıyor…" : "Doğrula"}
-      </button>
-
-      {error && <div className="result result--invalid">{error}</div>}
-
-      {result && label && (
-        <div className={label.cls}>
-          <strong>{label.title}</strong>
-          <p>{result.message}</p>
-          {result.result === "valid" && (
-            <ul>
-              {result.signerName && <li>İmzalayan: {result.signerName}</li>}
-              {result.signedAt && <li>Tarih: {new Date(result.signedAt).toLocaleString("tr-TR")}</li>}
-              {result.certificateStatus && <li>Sertifika durumu: {result.certificateStatus}</li>}
-            </ul>
-          )}
+      <div className="card verify-card">
+        <div
+          className={drag ? "dropzone row drag" : "dropzone row"}
+          onClick={() => inputRef.current?.click()}
+          onDragOver={(e) => { e.preventDefault(); setDrag(true); }}
+          onDragLeave={() => setDrag(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setDrag(false);
+            onSelect(e.dataTransfer.files?.[0] ?? null);
+          }}
+          role="button"
+          tabIndex={0}
+          onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && inputRef.current?.click()}
+        >
+          <span className="dz-icon" aria-hidden>📄</span>
+          <div className="dz-text">
+            {file ? (
+              <span className="dz-file">{file.name}</span>
+            ) : (
+              <>
+                <span>PDF’i buraya sürükleyin ya da seçmek için tıklayın</span>
+                <span className="small">En fazla 20 MB · yalnızca .pdf</span>
+              </>
+            )}
+          </div>
+          <input ref={inputRef} type="file" accept="application/pdf" onChange={(e) => onSelect(e.target.files?.[0] ?? null)} />
         </div>
-      )}
-    </section>
+
+        <button className="btn btn-primary btn-lg" style={{ marginTop: 18, alignSelf: "center" }} onClick={onVerify} disabled={!file || loading}>
+          {loading ? "Doğrulanıyor…" : "Belgeyi Doğrula"}
+        </button>
+
+        {error && <div className="alert">{error}</div>}
+
+        {result && label && (
+          <div className={`result ${label.cls}`}>
+            <div className="stamp" aria-hidden>{label.stamp}</div>
+            <div className="result__body">
+              <p className="result__title">{label.title}</p>
+              <p className="muted" style={{ margin: 0 }}>{result.message}</p>
+              {result.result === "valid" && (
+                <ul>
+                  {result.signerName && <li>İmzalayan: <strong>{result.signerName}</strong></li>}
+                  {result.signedAt && <li>Tarih: {new Date(result.signedAt).toLocaleString("tr-TR")}</li>}
+                  {result.certificateStatus && <li>Sertifika durumu: {result.certificateStatus}</li>}
+                </ul>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+
+      <div className="info-duo">
+        <aside className="aside-info navy">
+          <h3>Nasıl doğrulanır?</h3>
+          <div className="info-step"><span className="n">1</span><p>İmzalı PDF belgenizi yukarı sürükleyin ya da tıklayıp seçin.</p></div>
+          <div className="info-step"><span className="n">2</span><p>“Belgeyi Doğrula”ya basın; dosyanızın özeti hesaplanıp sistemdeki kayıtla karşılaştırılır.</p></div>
+          <div className="info-step"><span className="n">3</span><p>Sonucu okuyun: imzalayan, tarih ve belgenin değişip değişmediği.</p></div>
+        </aside>
+
+        <aside className="aside-info navy">
+          <h3>Sonuç ne anlama gelir?</h3>
+          <div className="info-step"><span className="n" style={{ background: "#2fb875" }}>✓</span><p><strong style={{ color: "#fff" }}>Geçerli:</strong> belge orijinal, imzadan sonra değişmemiş.</p></div>
+          <div className="info-step"><span className="n" style={{ background: "#e06a5e" }}>✕</span><p><strong style={{ color: "#fff" }}>Geçersiz:</strong> sertifika iptal edilmiş ya da imza tutmuyor.</p></div>
+          <div className="info-step"><span className="n" style={{ background: "#e0a44a" }}>!</span><p><strong style={{ color: "#fff" }}>Bulunamadı:</strong> belge kayıtlı değil veya imzadan sonra değiştirilmiş.</p></div>
+        </aside>
+      </div>
+    </div>
   );
 }

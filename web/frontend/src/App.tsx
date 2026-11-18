@@ -1,34 +1,39 @@
-import { useState } from "react";
+import { Routes, Route, useLocation } from "react-router-dom";
+import { useEffect } from "react";
+import Navbar from "./components/Navbar";
+import Footer from "./components/Footer";
+import HomePage from "./components/HomePage";
 import VerifyPage from "./components/VerifyPage";
 import DownloadPage from "./components/DownloadPage";
-import "./App.css";
+import HowToPage from "./components/HowToPage";
+import ContactPage from "./components/ContactPage";
+import AboutPage from "./components/AboutPage";
 
-type Tab = "verify" | "download";
+function ScrollToTop() {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
+  return null;
+}
 
 export default function App() {
-  const [tab, setTab] = useState<Tab>("verify");
-
   return (
-    <div className="app">
-      <header className="app-header">
-        <h1>E-İmza</h1>
-        <nav>
-          <button className={tab === "verify" ? "nav active" : "nav"} onClick={() => setTab("verify")}>
-            Belge Doğrula
-          </button>
-          <button className={tab === "download" ? "nav active" : "nav"} onClick={() => setTab("download")}>
-            Uygulamayı İndir
-          </button>
-        </nav>
-      </header>
-
-      <main className="app-main">
-        {tab === "verify" ? <VerifyPage /> : <DownloadPage />}
+    <>
+      <ScrollToTop />
+      <Navbar />
+      <main>
+        <Routes>
+          <Route path="/" element={<HomePage />} />
+          <Route path="/dogrula" element={<VerifyPage />} />
+          <Route path="/indir" element={<DownloadPage />} />
+          <Route path="/nasil-kullanilir" element={<HowToPage />} />
+          <Route path="/iletisim" element={<ContactPage />} />
+          <Route path="/hakkimizda" element={<AboutPage />} />
+          <Route path="*" element={<HomePage />} />
+        </Routes>
       </main>
-
-      <footer className="app-footer">
-        <span>Kurum içi belge bütünlüğü ve doğrulama sistemi.</span>
-      </footer>
-    </div>
+      <Footer />
+    </>
   );
 }

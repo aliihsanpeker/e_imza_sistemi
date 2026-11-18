@@ -49,7 +49,7 @@ public class AdminsController(EImzaDbContext db, IActivityLogger log) : Controll
         {
             Id = Guid.NewGuid(),
             FullName = string.IsNullOrWhiteSpace(req.FullName) ? username : req.FullName.Trim(),
-            Identifier = username,
+            Identifier = string.IsNullOrWhiteSpace(req.Identifier) ? username : req.Identifier.Trim(),
             Email = req.Email?.Trim() ?? string.Empty,
             Role = role,
             Username = username,

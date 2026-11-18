@@ -40,7 +40,7 @@ public static class DbSeeder
         db.Users.Add(new User
         {
             Id = Guid.NewGuid(),
-            FullName = "Sistem Yöneticisi",
+            FullName = "Süper Admin",
             Identifier = "admin",
             Email = string.Empty,
             Role = Roles.SuperAdmin,

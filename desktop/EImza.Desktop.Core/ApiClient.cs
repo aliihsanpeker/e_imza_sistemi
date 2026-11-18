@@ -37,9 +37,9 @@ public class ApiClient
     }
 
     // ---- Yönetici yönetimi (yalnızca süper admin) ----
-    public async Task<CreateAdminResult> CreateAdminAsync(string fullName, string username, string email, string role, string? tempPassword)
+    public async Task<CreateAdminResult> CreateAdminAsync(string fullName, string username, string identifier, string email, string role, string? tempPassword)
     {
-        var resp = await http.PostAsJsonAsync("/api/admins", new { fullName, username, email, role, tempPassword });
+        var resp = await http.PostAsJsonAsync("/api/admins", new { fullName, username, identifier, email, role, tempPassword });
         await EnsureOkAsync(resp);
         return (await resp.Content.ReadFromJsonAsync<CreateAdminResult>())!;
     }
@@ -126,6 +126,13 @@ public class ApiClient
         var resp = await http.GetAsync("/api/users");
         await EnsureOkAsync(resp);
         return await resp.Content.ReadFromJsonAsync<List<UserResult>>() ?? [];
+    }
+
+    /// <summary>Kullanıcıyı aktif/pasif yapar.</summary>
+    public async Task SetUserStatusAsync(Guid userId, string status)
+    {
+        var resp = await http.PatchAsJsonAsync($"/api/users/{userId}", new { status });
+        await EnsureOkAsync(resp);
     }
 
     public async Task<Guid> RegisterCertificateAsync(Guid userId, string publicKeyPem, string certificatePem,

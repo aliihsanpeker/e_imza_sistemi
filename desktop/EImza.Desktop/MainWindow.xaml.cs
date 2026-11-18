@@ -1,7 +1,7 @@
 ﻿using System.IO;
-using System.Net.Http;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -14,67 +14,572 @@ namespace EImza.Desktop;
 public partial class MainWindow : Window
 {
     private AppState State => AppState.Current;
+
+    // Giriş
     private string _loginPassword = "";
+
+    // İmzalama
+    private string? _signFlashDir;
+    private byte[]? _signPdf;
+    private string _signPdfName = "belge.pdf";
+    private SignaturePlacement _placement = new(1, 350, 700, 180, 60);
+    private bool _previewDragging;
+    private byte[]? _signedPdf;
+    private string _signedBaseName = "belge";
+
+    // Kullanıcı kaydı
+    private string? _enrollVisualPath;
+
+    // Yönetici düzenleme
+    private UserResult? _editingUser;
+
+    // Sidebar
+    private bool _sidebarCollapsed;
+    private readonly List<(RadioButton rb, string label)> _navItems = new();
+
+    private readonly Grid[] _views;
 
     public MainWindow()
     {
         InitializeComponent();
+
+        _views = new[] { SignView, HistoryView, EnrollView, UsersView, LogsView, CaView };
+        _navItems.AddRange(new[]
+        {
+            (NavSign, "Belge İmzala"), (NavHistory, "İmza Geçmişim"),
+            (NavEnroll, "Kullanıcı Kaydı"), (NavUsers, "Kullanıcılar & Yetkiler"),
+            (NavLogs, "Loglar"), (NavCa, "Sistem Kurulumu"), (NavLogin, "Yönetici Girişi"),
+        });
+
+        ApplyRoleState();
+        DetectFlash();
+        ShowView(SignView);
     }
 
-    // ---- 1) Giriş ----
+    // ---------------- Navigasyon ----------------
+    private void Nav_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender == NavSign) ShowView(SignView);
+        else if (sender == NavHistory) ShowView(HistoryView);
+        else if (sender == NavLogin) { LoginStatus.Text = ""; ResetPw("PasswordBox1"); ShowModal(LoginModal); }
+        else if (sender == NavEnroll) ShowView(EnrollView);
+        else if (sender == NavUsers) { ShowView(UsersView); _ = RefreshUsersAsync(); }
+        else if (sender == NavLogs) { ShowView(LogsView); _ = RefreshLogsAsync(); }
+        else if (sender == NavCa) ShowView(CaView);
+    }
+
+    private void ShowView(Grid view)
+    {
+        foreach (var v in _views) v.Visibility = v == view ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void ApplyRoleState()
+    {
+        var inn = State.IsConnected;
+        var sup = State.IsSuperAdmin;
+
+        AdminHeader.Visibility = inn ? Visibility.Visible : Visibility.Collapsed;
+        NavEnroll.Visibility = inn ? Visibility.Visible : Visibility.Collapsed;
+        NavUsers.Visibility = inn ? Visibility.Visible : Visibility.Collapsed;
+        NavLogs.Visibility = sup ? Visibility.Visible : Visibility.Collapsed;   // loglar yalnızca süper admin
+        NavCa.Visibility = sup ? Visibility.Visible : Visibility.Collapsed;
+        NewAdminBtn.Visibility = sup ? Visibility.Visible : Visibility.Collapsed;
+
+        NavLogin.Visibility = inn ? Visibility.Collapsed : Visibility.Visible;
+        LoggedInBox.Visibility = inn ? Visibility.Visible : Visibility.Collapsed;
+        RoleText.Text = sup ? "Süper Admin" : "Admin";
+    }
+
+    private void ToggleSidebar(object sender, RoutedEventArgs e)
+    {
+        _sidebarCollapsed = !_sidebarCollapsed;
+        SidebarCol.Width = new GridLength(_sidebarCollapsed ? 64 : 238);
+        BrandText.Visibility = _sidebarCollapsed ? Visibility.Collapsed : Visibility.Visible;
+        AdminHeader.Visibility = _sidebarCollapsed ? Visibility.Collapsed
+            : (State.IsConnected ? Visibility.Visible : Visibility.Collapsed);
+        foreach (var (rb, label) in _navItems)
+        {
+            rb.Content = _sidebarCollapsed ? null : label;
+            rb.ToolTip = _sidebarCollapsed ? label : null;
+        }
+        LoggedInBox.Visibility = _sidebarCollapsed ? Visibility.Collapsed
+            : (State.IsConnected ? Visibility.Visible : Visibility.Collapsed);
+    }
+
+    // ---------------- Şifre göster/gizle ----------------
+    private string PwValue(string baseName)
+    {
+        var eye = (ToggleButton)FindName(baseName + "Eye");
+        if (eye?.IsChecked == true) return ((TextBox)FindName(baseName + "Plain")).Text;
+        return ((PasswordBox)FindName(baseName)).Password;
+    }
+
+    private void TogglePw(object sender, RoutedEventArgs e)
+    {
+        var baseName = (string)((ToggleButton)sender).Tag;
+        var pb = (PasswordBox)FindName(baseName);
+        var plain = (TextBox)FindName(baseName + "Plain");
+        if (((ToggleButton)sender).IsChecked == true)
+        {
+            plain.Text = pb.Password;
+            plain.Visibility = Visibility.Visible; pb.Visibility = Visibility.Collapsed;
+        }
+        else
+        {
+            pb.Password = plain.Text;
+            pb.Visibility = Visibility.Visible; plain.Visibility = Visibility.Collapsed;
+        }
+    }
+
+    private void ResetPw(string baseName)
+    {
+        ((PasswordBox)FindName(baseName)).Clear();
+        ((TextBox)FindName(baseName + "Plain")).Clear();
+        var eye = (ToggleButton)FindName(baseName + "Eye");
+        if (eye != null) eye.IsChecked = false;
+        ((PasswordBox)FindName(baseName)).Visibility = Visibility.Visible;
+        ((TextBox)FindName(baseName + "Plain")).Visibility = Visibility.Collapsed;
+    }
+
+    // ---------------- Giriş ----------------
     private async void LoginClick(object sender, RoutedEventArgs e)
     {
         try
         {
-            State.Connect(BaseUrlBox.Text.Trim());
-            _loginPassword = PasswordBox1.Password;
+            State.Connect();
+            _loginPassword = PwValue("PasswordBox1");
             var result = await State.Api!.LoginAsync(UsernameBox.Text.Trim(), _loginPassword);
 
             if (result.MustChangePassword)
             {
-                // Sunucu da diğer işlemleri bloklar; önce parola değiştirilmeli.
-                ChangePwPanel.Visibility = Visibility.Visible;
-                AdminTab.Visibility = Visibility.Collapsed;
-                LogTab.Visibility = Visibility.Collapsed;
-                LoginStatus.Text = "Giriş başarılı ancak başlangıç parolası değiştirilmeden işlem yapılamaz.";
+                // Ayrı bir modal adımına geç.
+                ResetPw("NewPasswordBox"); ResetPw("NewPasswordBox2");
+                ChangePwStatus.Text = "";
+                ShowModal(ChangePwModal);
                 return;
             }
-
-            ApplyRoleTabs();
-            var roleLabel = State.Api.IsSuperAdmin ? "süper admin" : "admin";
-            LoginStatus.Text = $"Giriş başarılı ({roleLabel}).";
+            AfterLogin();
         }
         catch (Exception ex) { LoginStatus.Text = "Giriş başarısız: " + ex.Message; }
     }
 
-    private void ApplyRoleTabs()
-    {
-        // "Adminler" yalnızca süper admine; "Loglar" admin + süper admine görünür.
-        AdminTab.Visibility = State.Api!.IsSuperAdmin ? Visibility.Visible : Visibility.Collapsed;
-        LogTab.Visibility = Visibility.Visible;
-    }
-
     private async void ChangePasswordClick(object sender, RoutedEventArgs e)
     {
-        var pw = NewPasswordBox.Password;
+        var pw = PwValue("NewPasswordBox");
         if (pw.Length < 8) { ChangePwStatus.Text = "Yeni parola en az 8 karakter olmalı."; return; }
-        if (pw != NewPasswordBox2.Password) { ChangePwStatus.Text = "Parolalar eşleşmiyor."; return; }
+        if (pw != PwValue("NewPasswordBox2")) { ChangePwStatus.Text = "Parolalar eşleşmiyor."; return; }
         try
         {
             await State.Api!.ChangePasswordAsync(_loginPassword, pw);
-            // Yeni token almak için yeni parolayla tekrar giriş yap (must_change kalkar).
-            _loginPassword = pw;
-            await State.Api.LoginAsync(UsernameBox.Text.Trim(), pw);
-            ChangePwPanel.Visibility = Visibility.Collapsed;
-            NewPasswordBox.Clear(); NewPasswordBox2.Clear();
-            ApplyRoleTabs();
-            LoginStatus.Text = "Parola değiştirildi. Artık tüm işlemleri yapabilirsiniz.";
-            ChangePwStatus.Text = "";
         }
-        catch (Exception ex) { ChangePwStatus.Text = "Değiştirilemedi: " + ex.Message; }
+        catch (Exception ex) { ChangePwStatus.Text = "Değiştirilemedi: " + ex.Message; return; }
+
+        // Parola değişti — yeni parolayla giriş yap.
+        _loginPassword = pw;
+        try
+        {
+            await State.Api!.LoginAsync(UsernameBox.Text.Trim(), pw);
+            AfterLogin();
+        }
+        catch
+        {
+            // Değişiklik başarılı ama otomatik giriş olmadıysa kullanıcıyı giriş adımına döndür.
+            ResetPw("PasswordBox1");
+            ShowModal(LoginModal);
+            LoginStatus.Text = "Parolanız değiştirildi. Lütfen yeni parolanızla giriş yapın.";
+        }
     }
 
-    // ---- 2) Kök CA ----
+    private void AfterLogin()
+    {
+        HideModal();
+        ApplyRoleState();
+        LoginStatus.Text = "";
+        PasswordBox1.Clear();
+        NavUsers.IsChecked = true;
+        ShowView(UsersView);
+        _ = RefreshUsersAsync();
+    }
+
+    private void LogoutClick(object sender, RoutedEventArgs e)
+    {
+        State.Disconnect();
+        ApplyRoleState();
+        NavSign.IsChecked = true;
+        ShowView(SignView);
+    }
+
+    private bool RequireLogin(TextBlock status)
+    {
+        if (State.IsConnected) return true;
+        status.Text = "Önce 'Yönetici Girişi'nden giriş yapın.";
+        return false;
+    }
+
+    // ---------------- Belge İmzala: flash ----------------
+    private void DetectFlashClick(object sender, RoutedEventArgs e) => DetectFlash();
+
+    private void DetectFlash()
+    {
+        var found = FlashLocator.Find();
+        if (found is not null)
+        {
+            _signFlashDir = found.Directory;
+            FlashStatus.Text = $"✓ {found.Directory} — {found.OwnerName}";
+        }
+        else
+        {
+            _signFlashDir = null;
+            FlashStatus.Text = "Takılı harici disk bulunamadı. 'Klasör Seç' ile gösterin.";
+        }
+    }
+
+    private void BrowseFlashSignClick(object sender, RoutedEventArgs e)
+    {
+        var dlg = new OpenFolderDialog { Title = "Harici disk klasörünü seçin" };
+        if (dlg.ShowDialog() != true) return;
+        var info = FlashLocator.TryRead(dlg.FolderName);
+        if (info is null) { FlashStatus.Text = "Seçilen klasörde geçerli bir harici disk bulunamadı."; return; }
+        _signFlashDir = info.Directory;
+        FlashStatus.Text = $"✓ {info.Directory} — {info.OwnerName}";
+    }
+
+    // ---------------- Belge İmzala: PDF + önizleme ----------------
+    private void BrowseSignPdfClick(object sender, MouseButtonEventArgs e)
+    {
+        var dlg = new OpenFileDialog { Filter = "PDF (*.pdf)|*.pdf" };
+        if (dlg.ShowDialog() == true) LoadSignPdf(dlg.FileName);
+    }
+
+    private void PdfDrop_DragOver(object sender, DragEventArgs e)
+    {
+        e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Copy : DragDropEffects.None;
+        PdfDrop.BorderBrush = (Brush)FindResource("Gold");
+        e.Handled = true;
+    }
+
+    private void PdfDrop_DragLeave(object sender, DragEventArgs e) => PdfDrop.BorderBrush = (Brush)FindResource("Line");
+
+    private void PdfDrop_Drop(object sender, DragEventArgs e)
+    {
+        PdfDrop.BorderBrush = (Brush)FindResource("Line");
+        if (e.Data.GetData(DataFormats.FileDrop) is string[] { Length: > 0 } files)
+        {
+            if (files[0].ToLowerInvariant().EndsWith(".pdf")) LoadSignPdf(files[0]);
+            else PdfStatus.Text = "Yalnızca PDF dosyası.";
+        }
+    }
+
+    private void LoadSignPdf(string path)
+    {
+        try
+        {
+            _signPdf = File.ReadAllBytes(path);
+            _signPdfName = Path.GetFileName(path);
+            _signedBaseName = Path.GetFileNameWithoutExtension(path);
+            PdfStatus.Text = _signPdfName;
+            RenderPreview();
+        }
+        catch (Exception ex) { PdfStatus.Text = "Okunamadı: " + ex.Message; }
+    }
+
+    private void RenderPreview()
+    {
+        if (_signPdf is null) return;
+        try
+        {
+            var img = PdfPreview.RenderPage(_signPdf, 0);
+            PreviewImage.Source = img;
+            PreviewCanvas.Width = img.PixelWidth;
+            PreviewCanvas.Height = img.PixelHeight;
+            SetRectFromPlacement();
+            PlacementRect.Visibility = Visibility.Visible;
+            PreviewPlaceholder.Visibility = Visibility.Collapsed;
+        }
+        catch (Exception ex) { PreviewPlaceholder.Text = "Önizleme açılamadı: " + ex.Message; PreviewPlaceholder.Visibility = Visibility.Visible; }
+    }
+
+    private void SetRectFromPlacement()
+    {
+        PlacementRect.Width = _placement.Width * PdfPreview.PixelsPerPoint;
+        PlacementRect.Height = _placement.Height * PdfPreview.PixelsPerPoint;
+        Canvas.SetLeft(PlacementRect, _placement.X * PdfPreview.PixelsPerPoint);
+        Canvas.SetTop(PlacementRect, _placement.Y * PdfPreview.PixelsPerPoint);
+    }
+
+    private void MoveRectTo(Point p)
+    {
+        var left = Math.Max(0, Math.Min(p.X - PlacementRect.Width / 2, PreviewCanvas.Width - PlacementRect.Width));
+        var top = Math.Max(0, Math.Min(p.Y - PlacementRect.Height / 2, PreviewCanvas.Height - PlacementRect.Height));
+        Canvas.SetLeft(PlacementRect, left);
+        Canvas.SetTop(PlacementRect, top);
+        _placement = _placement with
+        {
+            X = Math.Round(left * PdfPreview.PointsPerPixel),
+            Y = Math.Round(top * PdfPreview.PointsPerPixel),
+        };
+    }
+
+    private void PlacementMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (PreviewImage.Source is null) return;
+        _previewDragging = true;
+        PlacementRect.Visibility = Visibility.Visible;
+        MoveRectTo(e.GetPosition(PreviewCanvas));
+        PreviewCanvas.CaptureMouse();
+    }
+
+    private void PlacementMouseMove(object sender, MouseEventArgs e)
+    {
+        if (_previewDragging) MoveRectTo(e.GetPosition(PreviewCanvas));
+    }
+
+    private void PlacementMouseUp(object sender, MouseButtonEventArgs e)
+    {
+        _previewDragging = false;
+        PreviewCanvas.ReleaseMouseCapture();
+    }
+
+    // ---------------- Belge İmzala: PIN + onay ----------------
+    private void OpenPinModalClick(object sender, RoutedEventArgs e)
+    {
+        if (_signFlashDir is null) { SignStatus.Text = "Önce harici diski takın veya seçin."; return; }
+        if (_signPdf is null) { SignStatus.Text = "Önce bir PDF seçin."; return; }
+        PinInput.Clear();
+        PinError.Text = "";
+        ShowModal(PinModal);
+    }
+
+    private async void DoSignClick(object sender, RoutedEventArgs e)
+    {
+        var pin = PinInput.Password;
+        if (pin.Length != 8 || !pin.All(char.IsDigit)) { PinError.Text = "PIN 8 haneli sayı olmalı."; return; }
+        PinSignBtn.IsEnabled = false;
+        try
+        {
+            var signing = new SigningService(AppState.NewAnonymousClient());
+            var result = await signing.SignPdfAsync(_signFlashDir!, pin, _signPdf!, _placement, _signPdfName);
+            _signedPdf = result.SignedPdf;
+            HideModal();
+            ConfirmDetail.Text = $"İmza kaydı: {result.SignatureId}\nBelgeyi kaydetmek için aşağıdan indirin.";
+            ShowModal(ConfirmModal);
+            SignStatus.Text = "Belge imzalandı ve sunucuya kaydedildi.";
+        }
+        catch (BackendUnavailableException ex) { PinError.Text = "⛔ " + ex.Message; }
+        catch (System.Security.Cryptography.CryptographicException) { PinError.Text = "PIN hatalı veya flash bozuk."; }
+        catch (Exception ex) { PinError.Text = "Belge İMZALANMADI. Hata: " + ex.Message; }
+        finally { PinSignBtn.IsEnabled = true; }
+    }
+
+    private void SaveSignedPdfClick(object sender, RoutedEventArgs e)
+    {
+        if (_signedPdf is null) return;
+        var dlg = new SaveFileDialog { Filter = "PDF (*.pdf)|*.pdf", FileName = _signedBaseName + "-imzali.pdf" };
+        if (dlg.ShowDialog() == true)
+        {
+            File.WriteAllBytes(dlg.FileName, _signedPdf);
+            SignStatus.Text = "Kaydedildi: " + dlg.FileName;
+            HideModal();
+        }
+    }
+
+    // ---------------- Modal yardımcıları ----------------
+    private Border[] AllModals => new[] { LoginModal, ChangePwModal, PinModal, ConfirmModal, UserEditModal, CreateAdminModal };
+
+    private void ShowModal(Border card)
+    {
+        foreach (var c in AllModals) c.Visibility = c == card ? Visibility.Visible : Visibility.Collapsed;
+        ModalHost.Visibility = Visibility.Visible;
+    }
+
+    private void HideModal()
+    {
+        ModalHost.Visibility = Visibility.Collapsed;
+        foreach (var c in AllModals) c.Visibility = Visibility.Collapsed;
+        // Giriş modalı kapanınca "Giriş" nav öğesi seçili kalmasın.
+        if (!State.IsConnected && NavLogin.IsChecked == true) NavSign.IsChecked = true;
+    }
+
+    private void CloseModalClick(object sender, RoutedEventArgs e) => HideModal();
+
+    // ---------------- İmza Geçmişim ----------------
+    private void HistoryDetectClick(object sender, RoutedEventArgs e)
+    {
+        var found = FlashLocator.Find();
+        if (found is not null) { _signFlashDir = found.Directory; HistoryStatus.Text = $"✓ {found.Directory} — {found.OwnerName}"; }
+        else HistoryStatus.Text = "Takılı harici disk bulunamadı. 'Klasör Seç' ile gösterin.";
+    }
+
+    private void HistoryBrowseClick(object sender, RoutedEventArgs e)
+    {
+        var dlg = new OpenFolderDialog { Title = "Harici disk klasörünü seçin" };
+        if (dlg.ShowDialog() != true) return;
+        var info = FlashLocator.TryRead(dlg.FolderName);
+        if (info is null) { HistoryStatus.Text = "Seçilen klasörde geçerli bir harici disk bulunamadı."; return; }
+        _signFlashDir = info.Directory; HistoryStatus.Text = $"✓ {info.Directory} — {info.OwnerName}";
+    }
+
+    private async void LoadMyHistoryClick(object sender, RoutedEventArgs e)
+    {
+        var dir = _signFlashDir;
+        if (dir is null) { DetectFlash(); dir = _signFlashDir; }
+        if (dir is null) { HistoryStatus.Text = "Harici disk bulunamadı. Tarayın veya klasör seçin."; return; }
+        try
+        {
+            var certId = SigningService.ReadCertificateId(dir);
+            MyHistoryGrid.ItemsSource = await AppState.NewAnonymousClient().ListMySignaturesAsync(certId);
+            HistoryStatus.Text = "";
+        }
+        catch (Exception ex) { HistoryStatus.Text = "Hata: " + ex.Message; }
+    }
+
+    // ---------------- Kullanıcı Kaydı ----------------
+    private void ClearCanvasClick(object sender, RoutedEventArgs e) => SignatureCanvas.Strokes.Clear();
+
+    private void BrowseVisualClick(object sender, RoutedEventArgs e)
+    {
+        var dlg = new OpenFileDialog { Filter = "Görsel (*.png;*.jpg)|*.png;*.jpg" };
+        if (dlg.ShowDialog() == true) { _enrollVisualPath = dlg.FileName; VisualPathBox.Text = Path.GetFileName(dlg.FileName); }
+    }
+
+    private void BrowseFlashClick(object sender, RoutedEventArgs e)
+    {
+        var dlg = new OpenFolderDialog { Title = "Harici disk klasörünü seçin" };
+        if (dlg.ShowDialog() == true) FlashPathBox.Text = dlg.FolderName;
+    }
+
+    private async void EnrollClick(object sender, RoutedEventArgs e)
+    {
+        if (!RequireLogin(EnrollStatus)) return;
+        if (State.RootCa is null) { EnrollStatus.Text = "Önce 'Sistem Kurulumu'ndan kök CA oluşturun/yükleyin."; return; }
+
+        var pin = PinBox.Password;
+        if (pin.Length != 8 || !pin.All(char.IsDigit)) { EnrollStatus.Text = "PIN 8 haneli sayı olmalı."; return; }
+        if (!int.TryParse(ValidityBox.Text.Trim(), out var years) || years <= 0) { EnrollStatus.Text = "Geçerlilik yılı geçersiz."; return; }
+        if (string.IsNullOrWhiteSpace(FlashPathBox.Text)) { EnrollStatus.Text = "Harici disk klasörü seçin."; return; }
+
+        try
+        {
+            byte[] visual;
+            if (SignatureCanvas.Strokes.Count > 0) visual = ExportCanvasPng(SignatureCanvas);
+            else if (!string.IsNullOrWhiteSpace(_enrollVisualPath) && File.Exists(_enrollVisualPath)) visual = await File.ReadAllBytesAsync(_enrollVisualPath);
+            else visual = [];
+
+            var req = new EnrollmentRequest(FullNameBox.Text.Trim(), IdentifierBox.Text.Trim(), EmailBox.Text.Trim(),
+                pin, years, visual, FlashPathBox.Text.Trim());
+            var result = await State.Enroll!.EnrollUserAsync(State.RootCa, req);
+            EnrollStatus.Text = $"Tamam. Kullanıcı ve sertifika oluşturuldu, flash hazırlandı.\nuserId: {result.UserId}";
+        }
+        catch (Exception ex) { EnrollStatus.Text = "Hata: " + ex.Message; }
+    }
+
+    // ---------------- Kullanıcılar & Yetkiler ----------------
+    private async void RefreshUsersClick(object sender, RoutedEventArgs e) => await RefreshUsersAsync();
+
+    private async Task RefreshUsersAsync()
+    {
+        if (!State.IsConnected) return;
+        try { UsersGrid.ItemsSource = await State.Api!.ListUsersAsync(); UsersStatus.Text = ""; }
+        catch (Exception ex) { UsersStatus.Text = "Hata: " + ex.Message; }
+    }
+
+    private void UsersGrid_DoubleClick(object sender, MouseButtonEventArgs e)
+    {
+        if (UsersGrid.SelectedItem is UserResult u) OpenUserEdit(u);
+    }
+
+    private void EditSelectedUserClick(object sender, RoutedEventArgs e)
+    {
+        if (UsersGrid.SelectedItem is UserResult u) OpenUserEdit(u);
+        else UsersStatus.Text = "Önce listeden bir kullanıcı seçin.";
+    }
+
+    private void OpenUserEdit(UserResult u)
+    {
+        _editingUser = u;
+        EditUserName.Text = $"{u.FullName} — mevcut rol: {u.Role}, durum: {u.Status}";
+        EditRoleBox.SelectedIndex = u.Role switch { "signer" => 0, "admin" => 1, "super_admin" => 2, _ => 0 };
+        ToggleStatusBtn.Content = u.Status == "active" ? "Pasifleştir" : "Aktifleştir";
+        EditUserStatus.Text = "";
+        ShowModal(UserEditModal);
+    }
+
+    private async void SaveRoleClick(object sender, RoutedEventArgs e)
+    {
+        if (_editingUser is null) return;
+        var role = (EditRoleBox.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "signer";
+        try
+        {
+            await State.Api!.SetAdminRoleAsync(_editingUser.Id, role);
+            EditUserStatus.Text = $"Rol güncellendi: {role}.";
+            await RefreshUsersAsync();
+        }
+        catch (Exception ex) { EditUserStatus.Text = "Hata: " + ex.Message; }
+    }
+
+    private async void ToggleUserStatusClick(object sender, RoutedEventArgs e)
+    {
+        if (_editingUser is null) return;
+        var newStatus = _editingUser.Status == "active" ? "passive" : "active";
+        try
+        {
+            await State.Api!.SetUserStatusAsync(_editingUser.Id, newStatus);
+            EditUserStatus.Text = $"Durum: {newStatus}.";
+            ToggleStatusBtn.Content = newStatus == "active" ? "Pasifleştir" : "Aktifleştir";
+            await RefreshUsersAsync();
+        }
+        catch (Exception ex) { EditUserStatus.Text = "Hata: " + ex.Message; }
+    }
+
+    private void OpenCreateAdminClick(object sender, RoutedEventArgs e)
+    {
+        if (!State.IsSuperAdmin) { UsersStatus.Text = "Yeni yönetici yalnızca süper admin tarafından oluşturulur."; return; }
+        NewAdminFullName.Clear(); NewAdminIdentifier.Clear(); NewAdminEmail.Clear(); NewAdminUsername.Clear();
+        NewAdminRole.SelectedIndex = 0; CreateAdminStatus.Text = "";
+        ShowModal(CreateAdminModal);
+    }
+
+    private async void CreateAdminClick(object sender, RoutedEventArgs e)
+    {
+        var username = NewAdminUsername.Text.Trim();
+        if (username.Length < 3) { CreateAdminStatus.Foreground = (Brush)FindResource("Bad"); CreateAdminStatus.Text = "Kullanıcı adı en az 3 karakter."; return; }
+        var role = (NewAdminRole.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "admin";
+        try
+        {
+            var r = await State.Api!.CreateAdminAsync(NewAdminFullName.Text.Trim(), username,
+                NewAdminIdentifier.Text.Trim(), NewAdminEmail.Text.Trim(), role, null);
+            CreateAdminStatus.Foreground = (Brush)FindResource("Ok");
+            CreateAdminStatus.Text = $"Oluşturuldu: {r.Username} ({r.Role})\nGeçici parola: {r.TempPassword}\nElden verin; ilk girişte değiştirir.";
+            await RefreshUsersAsync();
+        }
+        catch (Exception ex) { CreateAdminStatus.Foreground = (Brush)FindResource("Bad"); CreateAdminStatus.Text = "Hata: " + ex.Message; }
+    }
+
+    private async void RevokeClick(object sender, RoutedEventArgs e)
+    {
+        if (!RequireLogin(UsersStatus)) return;
+        if (!Guid.TryParse(RevokeCertIdBox.Text.Trim(), out var certId)) { UsersStatus.Text = "Geçerli bir sertifika kimliği girin."; return; }
+        try { await State.Api!.RevokeCertificateAsync(certId, RevokeReasonBox.Text.Trim()); UsersStatus.Text = "Sertifika iptal edildi."; }
+        catch (Exception ex) { UsersStatus.Text = "Hata: " + ex.Message; }
+    }
+
+    // ---------------- Loglar ----------------
+    private async void RefreshLogsClick(object sender, RoutedEventArgs e) => await RefreshLogsAsync();
+
+    private async Task RefreshLogsAsync()
+    {
+        if (!RequireLogin(LogStatus)) return;
+        try
+        {
+            var action = string.IsNullOrWhiteSpace(LogActionFilterBox.Text) ? null : LogActionFilterBox.Text.Trim();
+            var logs = await State.Api!.ListActivityLogsAsync(action);
+            LogsGrid.ItemsSource = logs;
+            LogStatus.Text = logs.Count == 0 ? "Kayıt bulunamadı." : $"{logs.Count} kayıt.";
+        }
+        catch (Exception ex) { LogStatus.Text = "Hata: " + ex.Message; }
+    }
+
+    // ---------------- Sistem Kurulumu (Kök CA) ----------------
     private void BrowsePfxClick(object sender, RoutedEventArgs e)
     {
         var dlg = new SaveFileDialog { Filter = "PFX (*.pfx)|*.pfx", FileName = "root-ca.pfx", OverwritePrompt = false, CheckFileExists = false };
@@ -102,278 +607,7 @@ public partial class MainWindow : Window
         catch (Exception ex) { CaStatus.Text = "Yüklenemedi: " + ex.Message; }
     }
 
-    // ---- 3) Kullanıcı kaydı ----
-    private void BrowseVisualClick(object sender, RoutedEventArgs e)
-    {
-        var dlg = new OpenFileDialog { Filter = "Görsel (*.png;*.jpg)|*.png;*.jpg" };
-        if (dlg.ShowDialog() == true) VisualPathBox.Text = dlg.FileName;
-    }
-
-    private void ClearCanvasClick(object sender, RoutedEventArgs e) => SignatureCanvas.Strokes.Clear();
-
-    private void BrowseFlashClick(object sender, RoutedEventArgs e)
-    {
-        var dlg = new OpenFolderDialog { Title = "Flash (USB) klasörünü seçin" };
-        if (dlg.ShowDialog() == true) FlashPathBox.Text = dlg.FolderName;
-    }
-
-    private async void EnrollClick(object sender, RoutedEventArgs e)
-    {
-        if (!RequireLogin(EnrollStatus)) return;
-        if (State.RootCa is null) { EnrollStatus.Text = "Önce 2. sekmede kök CA oluşturun/yükleyin."; return; }
-
-        var pin = PinBox.Password;
-        if (pin.Length != 8 || !pin.All(char.IsDigit)) { EnrollStatus.Text = "PIN 8 haneli sayı olmalı."; return; }
-        if (!int.TryParse(ValidityBox.Text.Trim(), out var years) || years <= 0) { EnrollStatus.Text = "Geçerlilik yılı geçersiz."; return; }
-        if (string.IsNullOrWhiteSpace(FlashPathBox.Text)) { EnrollStatus.Text = "Flash klasörü seçin."; return; }
-
-        try
-        {
-            byte[] visual;
-            if (SignatureCanvas.Strokes.Count > 0)
-                visual = ExportCanvasPng(SignatureCanvas);
-            else if (!string.IsNullOrWhiteSpace(VisualPathBox.Text) && File.Exists(VisualPathBox.Text))
-                visual = await File.ReadAllBytesAsync(VisualPathBox.Text);
-            else
-                visual = [];
-
-            var req = new EnrollmentRequest(FullNameBox.Text.Trim(), IdentifierBox.Text.Trim(), EmailBox.Text.Trim(),
-                pin, years, visual, FlashPathBox.Text.Trim());
-
-            var result = await State.Enroll!.EnrollUserAsync(State.RootCa, req);
-            EnrollStatus.Text = $"Tamam. Kullanıcı ve sertifika oluşturuldu, flash hazırlandı.\n" +
-                                $"userId: {result.UserId}\nsertifika: {result.CertificateId}";
-        }
-        catch (Exception ex) { EnrollStatus.Text = "Hata: " + ex.Message; }
-    }
-
-    // ---- 4) Kullanıcılar / iptal ----
-    private async void RefreshUsersClick(object sender, RoutedEventArgs e)
-    {
-        if (!RequireLogin(UsersStatus)) return;
-        try { UsersGrid.ItemsSource = await State.Api!.ListUsersAsync(); UsersStatus.Text = ""; }
-        catch (Exception ex) { UsersStatus.Text = "Hata: " + ex.Message; }
-    }
-
-    private async void RevokeClick(object sender, RoutedEventArgs e)
-    {
-        if (!RequireLogin(UsersStatus)) return;
-        if (!Guid.TryParse(RevokeCertIdBox.Text.Trim(), out var certId)) { UsersStatus.Text = "Geçerli bir sertifika kimliği girin."; return; }
-        try { await State.Api!.RevokeCertificateAsync(certId, RevokeReasonBox.Text.Trim()); UsersStatus.Text = "Sertifika iptal edildi."; }
-        catch (Exception ex) { UsersStatus.Text = "Hata: " + ex.Message; }
-    }
-
-    // ---- 5) Belge imzala (imzacı) ----
-    private void BrowseSignFlashClick(object sender, RoutedEventArgs e)
-    {
-        var dlg = new OpenFolderDialog { Title = "Flash (USB) klasörünü seçin" };
-        if (dlg.ShowDialog() == true) SignFlashBox.Text = dlg.FolderName;
-    }
-
-    private void BrowseSignPdfClick(object sender, RoutedEventArgs e)
-    {
-        var dlg = new OpenFileDialog { Filter = "PDF (*.pdf)|*.pdf" };
-        if (dlg.ShowDialog() == true) SignPdfBox.Text = dlg.FileName;
-    }
-
-    private async void SignDocumentClick(object sender, RoutedEventArgs e)
-    {
-        if (string.IsNullOrWhiteSpace(SignFlashBox.Text)) { SignStatus.Text = "Flash klasörü seçin."; return; }
-        if (!File.Exists(SignPdfBox.Text)) { SignStatus.Text = "Geçerli bir PDF seçin."; return; }
-        var pin = SignPinBox.Password;
-        if (pin.Length != 8 || !pin.All(char.IsDigit)) { SignStatus.Text = "PIN 8 haneli sayı olmalı."; return; }
-        if (!int.TryParse(SignPageBox.Text, out var page) ||
-            !int.TryParse(SignXBox.Text, out var x) || !int.TryParse(SignYBox.Text, out var y) ||
-            !int.TryParse(SignWBox.Text, out var w) || !int.TryParse(SignHBox.Text, out var h))
-        { SignStatus.Text = "Konum değerleri tam sayı olmalı."; return; }
-
-        try
-        {
-            var http = new HttpClient { BaseAddress = new Uri(SignBaseUrlBox.Text.Trim()) };
-            var signing = new SigningService(new ApiClient(http));
-            var pdf = await File.ReadAllBytesAsync(SignPdfBox.Text);
-            var placement = new SignaturePlacement(page, x, y, w, h);
-
-            var result = await signing.SignPdfAsync(SignFlashBox.Text.Trim(), pin, pdf, placement, Path.GetFileName(SignPdfBox.Text));
-
-            var dlg = new SaveFileDialog
-            {
-                Filter = "PDF (*.pdf)|*.pdf",
-                FileName = Path.GetFileNameWithoutExtension(SignPdfBox.Text) + "-imzali.pdf"
-            };
-            if (dlg.ShowDialog() == true)
-            {
-                await File.WriteAllBytesAsync(dlg.FileName, result.SignedPdf);
-                SignStatus.Text = $"İmzalandı ve kaydedildi.\nimza kaydı: {result.SignatureId}\nDosya: {dlg.FileName}";
-            }
-            else
-            {
-                SignStatus.Text = $"İmzalandı (kayıt {result.SignatureId}) ancak dosya kaydedilmedi.";
-            }
-        }
-        catch (BackendUnavailableException ex)
-        {
-            // Bağlantı yoksa imza hiç atılmadı; kullanıcı yanlışlıkla "imzalandı" sanmasın.
-            SignStatus.Text = "⛔ " + ex.Message;
-        }
-        catch (System.Security.Cryptography.CryptographicException)
-        {
-            SignStatus.Text = "PIN hatalı veya flash bozuk.";
-        }
-        catch (Exception ex) { SignStatus.Text = "Belge İMZALANMADI. Hata: " + ex.Message; }
-    }
-
-    // ---- 6) Adminler (süper admin) ----
-    private async void CreateAdminClick(object sender, RoutedEventArgs e)
-    {
-        if (!RequireLogin(AdminCreateStatus)) return;
-        var username = AdminUsernameBox.Text.Trim();
-        if (username.Length < 3) { AdminCreateStatus.Text = "Kullanıcı adı en az 3 karakter olmalı."; return; }
-        var role = (AdminRoleBox.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "admin";
-        var tempPass = string.IsNullOrWhiteSpace(AdminTempPassBox.Text) ? null : AdminTempPassBox.Text.Trim();
-        try
-        {
-            var result = await State.Api!.CreateAdminAsync(
-                AdminFullNameBox.Text.Trim(), username, AdminEmailBox.Text.Trim(), role, tempPass);
-            AdminCreateStatus.Text =
-                $"Yönetici oluşturuldu: {result.Username} ({result.Role}).\n" +
-                $"Geçici parola: {result.TempPassword}\n" +
-                "Bu parolayı kişiye elden verin; ilk girişte değiştirmesi gerekir. (Parola bir daha gösterilmez.)";
-            AdminUsernameBox.Clear(); AdminFullNameBox.Clear(); AdminEmailBox.Clear(); AdminTempPassBox.Clear();
-            await RefreshAdminsAsync();
-        }
-        catch (Exception ex) { AdminCreateStatus.Text = "Hata: " + ex.Message; }
-    }
-
-    private async void RefreshAdminsClick(object sender, RoutedEventArgs e)
-    {
-        if (!RequireLogin(AdminManageStatus)) return;
-        await RefreshAdminsAsync();
-    }
-
-    private async Task RefreshAdminsAsync()
-    {
-        try { AdminsGrid.ItemsSource = await State.Api!.ListAdminsAsync(); AdminManageStatus.Text = ""; }
-        catch (Exception ex) { AdminManageStatus.Text = "Hata: " + ex.Message; }
-    }
-
-    private async void SetAdminRoleClick(object sender, RoutedEventArgs e)
-    {
-        if (!RequireLogin(AdminManageStatus)) return;
-        if (!Guid.TryParse(AdminTargetIdBox.Text.Trim(), out var id)) { AdminManageStatus.Text = "Geçerli bir yönetici kimliği girin."; return; }
-        var role = (SetRoleBox.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "admin";
-        try
-        {
-            await State.Api!.SetAdminRoleAsync(id, role);
-            AdminManageStatus.Text = $"Rol güncellendi: {role}.";
-            await RefreshAdminsAsync();
-        }
-        catch (Exception ex) { AdminManageStatus.Text = "Hata: " + ex.Message; }
-    }
-
-    private async void ResetAdminPasswordClick(object sender, RoutedEventArgs e)
-    {
-        if (!RequireLogin(AdminManageStatus)) return;
-        if (!Guid.TryParse(AdminTargetIdBox.Text.Trim(), out var id)) { AdminManageStatus.Text = "Geçerli bir yönetici kimliği girin."; return; }
-        try
-        {
-            var result = await State.Api!.ResetAdminPasswordAsync(id, null);
-            AdminManageStatus.Text = $"Yeni geçici parola: {result.TempPassword}\nKişiye elden verin; ilk girişte değiştirmesi gerekir.";
-        }
-        catch (Exception ex) { AdminManageStatus.Text = "Hata: " + ex.Message; }
-    }
-
-    private async void LoadMyHistoryClick(object sender, RoutedEventArgs e)
-    {
-        if (string.IsNullOrWhiteSpace(SignFlashBox.Text)) { MyHistoryStatus.Text = "Önce flash klasörünü seçin."; return; }
-        try
-        {
-            var certId = SigningService.ReadCertificateId(SignFlashBox.Text.Trim());
-            var http = new HttpClient { BaseAddress = new Uri(SignBaseUrlBox.Text.Trim()) };
-            var api = new ApiClient(http);
-            MyHistoryGrid.ItemsSource = await api.ListMySignaturesAsync(certId);
-            MyHistoryStatus.Text = "";
-        }
-        catch (Exception ex) { MyHistoryStatus.Text = "Hata: " + ex.Message; }
-    }
-
-    // ---- PDF önizleme + fareyle konum ----
-    private bool _previewDragging;
-
-    private void OpenPreviewClick(object sender, RoutedEventArgs e)
-    {
-        if (!File.Exists(SignPdfBox.Text)) { PreviewStatus.Text = "Önce geçerli bir PDF seçin."; return; }
-        if (!int.TryParse(SignPageBox.Text, out var page) || page < 1) { PreviewStatus.Text = "Sayfa numarası geçersiz."; return; }
-        try
-        {
-            var pdf = File.ReadAllBytes(SignPdfBox.Text);
-            var img = PdfPreview.RenderPage(pdf, page - 1);
-            PreviewImage.Source = img;
-            PreviewCanvas.Width = img.PixelWidth;
-            PreviewCanvas.Height = img.PixelHeight;
-            SetRectFromNumeric();
-            PlacementRect.Visibility = Visibility.Visible;
-            PreviewStatus.Text = $"Sayfa {page} • {img.PixelWidth}×{img.PixelHeight}px. İmza kutusunu sürükleyerek konumlandırın.";
-        }
-        catch (Exception ex) { PreviewStatus.Text = "Önizleme açılamadı: " + ex.Message; }
-    }
-
-    private void SetRectFromNumeric()
-    {
-        if (!double.TryParse(SignXBox.Text, out var x)) x = 0;
-        if (!double.TryParse(SignYBox.Text, out var y)) y = 0;
-        if (!double.TryParse(SignWBox.Text, out var w) || w <= 0) w = 180;
-        if (!double.TryParse(SignHBox.Text, out var h) || h <= 0) h = 60;
-        PlacementRect.Width = w * PdfPreview.PixelsPerPoint;
-        PlacementRect.Height = h * PdfPreview.PixelsPerPoint;
-        Canvas.SetLeft(PlacementRect, x * PdfPreview.PixelsPerPoint);
-        Canvas.SetTop(PlacementRect, y * PdfPreview.PixelsPerPoint);
-    }
-
-    private void MoveRectTo(Point p)
-    {
-        var left = Math.Max(0, Math.Min(p.X - PlacementRect.Width / 2, PreviewCanvas.Width - PlacementRect.Width));
-        var top = Math.Max(0, Math.Min(p.Y - PlacementRect.Height / 2, PreviewCanvas.Height - PlacementRect.Height));
-        Canvas.SetLeft(PlacementRect, left);
-        Canvas.SetTop(PlacementRect, top);
-        SignXBox.Text = Math.Round(left * PdfPreview.PointsPerPixel).ToString();
-        SignYBox.Text = Math.Round(top * PdfPreview.PointsPerPixel).ToString();
-    }
-
-    private void PlacementMouseDown(object sender, MouseButtonEventArgs e)
-    {
-        if (PreviewImage.Source is null) return;
-        _previewDragging = true;
-        PlacementRect.Visibility = Visibility.Visible;
-        MoveRectTo(e.GetPosition(PreviewCanvas));
-        PreviewCanvas.CaptureMouse();
-    }
-
-    private void PlacementMouseMove(object sender, MouseEventArgs e)
-    {
-        if (_previewDragging) MoveRectTo(e.GetPosition(PreviewCanvas));
-    }
-
-    private void PlacementMouseUp(object sender, MouseButtonEventArgs e)
-    {
-        _previewDragging = false;
-        PreviewCanvas.ReleaseMouseCapture();
-    }
-
-    // ---- 7) Loglar ----
-    private async void RefreshLogsClick(object sender, RoutedEventArgs e)
-    {
-        if (!RequireLogin(LogStatus)) return;
-        try
-        {
-            var action = string.IsNullOrWhiteSpace(LogActionFilterBox.Text) ? null : LogActionFilterBox.Text.Trim();
-            LogsGrid.ItemsSource = await State.Api!.ListActivityLogsAsync(action);
-            LogStatus.Text = "";
-        }
-        catch (Exception ex) { LogStatus.Text = "Hata: " + ex.Message; }
-    }
-
-    // ---- Yardımcılar ----
+    // ---------------- Yardımcılar ----------------
     private static byte[] ExportCanvasPng(InkCanvas canvas)
     {
         var w = (int)Math.Max(1, canvas.ActualWidth);
@@ -385,12 +619,5 @@ public partial class MainWindow : Window
         using var ms = new MemoryStream();
         encoder.Save(ms);
         return ms.ToArray();
-    }
-
-    private bool RequireLogin(TextBlock status)
-    {
-        if (State.IsConnected) return true;
-        status.Text = "Önce 1. sekmeden giriş yapın.";
-        return false;
     }
 }

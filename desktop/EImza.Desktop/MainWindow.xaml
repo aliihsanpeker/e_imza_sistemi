@@ -1,155 +1,136 @@
 ﻿<Window x:Class="EImza.Desktop.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="E-İmza (Admin ve İmzalama)" Height="700" Width="860">
-    <Grid Margin="12">
-        <TabControl>
-            <!-- 1) GİRİŞ -->
-            <TabItem Header="1. Bağlantı / Giriş">
-                <StackPanel Margin="16" MaxWidth="520" HorizontalAlignment="Left">
-                    <TextBlock Text="Sunucu adresi" FontWeight="Bold"/>
-                    <TextBox x:Name="BaseUrlBox" Text="http://localhost:5080" Margin="0,2,0,10"/>
-                    <TextBlock Text="Kullanıcı adı" FontWeight="Bold"/>
-                    <TextBox x:Name="UsernameBox" Text="admin" Margin="0,2,0,10"/>
-                    <TextBlock Text="Parola" FontWeight="Bold"/>
-                    <PasswordBox x:Name="PasswordBox1" Margin="0,2,0,10"/>
-                    <Button Content="Giriş Yap" Width="120" HorizontalAlignment="Left" Click="LoginClick"/>
-                    <TextBlock x:Name="LoginStatus" Margin="0,10,0,0" TextWrapping="Wrap" Foreground="#444"/>
+        Title="" Height="730" Width="1060"
+        MinHeight="580" MinWidth="900"
+        Background="{StaticResource Paper}" FontFamily="{StaticResource UiFont}">
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition x:Name="SidebarCol" Width="238"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
 
-                    <!-- İlk girişte zorunlu parola değişimi -->
-                    <Border x:Name="ChangePwPanel" Visibility="Collapsed" BorderBrush="#E0A800" BorderThickness="1"
-                            Background="#FFF8E1" Padding="12" Margin="0,14,0,0" CornerRadius="4">
-                        <StackPanel>
-                            <TextBlock Text="Başlangıç parolasını değiştirmeniz zorunlu. Devam etmeden önce yeni parolayı belirleyin."
-                                       TextWrapping="Wrap" FontWeight="Bold" Foreground="#8a6d00" Margin="0,0,0,8"/>
-                            <TextBlock Text="Yeni parola (en az 8 karakter)"/>
-                            <PasswordBox x:Name="NewPasswordBox" Margin="0,2,0,8"/>
-                            <TextBlock Text="Yeni parola (tekrar)"/>
-                            <PasswordBox x:Name="NewPasswordBox2" Margin="0,2,0,8"/>
-                            <Button Content="Parolayı Değiştir" Width="150" HorizontalAlignment="Left" Click="ChangePasswordClick"/>
-                            <TextBlock x:Name="ChangePwStatus" Margin="0,8,0,0" TextWrapping="Wrap" Foreground="#444"/>
-                        </StackPanel>
-                    </Border>
-                </StackPanel>
-            </TabItem>
-
-            <!-- 2) KÖK CA -->
-            <TabItem Header="2. Kök CA">
-                <StackPanel Margin="16" MaxWidth="620" HorizontalAlignment="Left">
-                    <TextBlock Text="Kök CA bu bilgisayarda üretilir, PFX olarak saklanır; özel anahtarı sunucuya gitmez, sunucuya yalnızca açık sertifika kaydedilir."
-                               TextWrapping="Wrap" Foreground="#666" Margin="0,0,0,12"/>
-                    <TextBlock Text="CA adı" FontWeight="Bold"/>
-                    <TextBox x:Name="CaNameBox" Text="EImza Kök CA" Margin="0,2,0,10"/>
-                    <TextBlock Text="PFX dosya yolu" FontWeight="Bold"/>
-                    <DockPanel Margin="0,2,0,10">
-                        <Button DockPanel.Dock="Right" Content="..." Width="36" Margin="6,0,0,0" Click="BrowsePfxClick"/>
-                        <TextBox x:Name="PfxPathBox"/>
-                    </DockPanel>
-                    <TextBlock Text="PFX parolası" FontWeight="Bold"/>
-                    <PasswordBox x:Name="CaPasswordBox" Margin="0,2,0,12"/>
-                    <StackPanel Orientation="Horizontal">
-                        <Button Content="Oluştur ve Kaydet" Width="150" Click="CreateCaClick"/>
-                        <Button Content="Mevcut PFX'i Yükle" Width="150" Margin="10,0,0,0" Click="LoadCaClick"/>
-                    </StackPanel>
-                    <TextBlock x:Name="CaStatus" Margin="0,12,0,0" TextWrapping="Wrap" Foreground="#444"/>
-                </StackPanel>
-            </TabItem>
-
-            <!-- 3) KULLANICI KAYDI -->
-            <TabItem Header="3. Kullanıcı Kaydı">
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <StackPanel Margin="16" MaxWidth="640" HorizontalAlignment="Left">
-                        <TextBlock Text="Önce 2. sekmede kök CA oluşturulmuş/yüklenmiş olmalı." Foreground="#666" Margin="0,0,0,12" TextWrapping="Wrap"/>
-                        <TextBlock Text="Ad soyad" FontWeight="Bold"/>
-                        <TextBox x:Name="FullNameBox" Margin="0,2,0,8"/>
-                        <TextBlock Text="Kurum kimliği (no)" FontWeight="Bold"/>
-                        <TextBox x:Name="IdentifierBox" Margin="0,2,0,8"/>
-                        <TextBlock Text="E-posta" FontWeight="Bold"/>
-                        <TextBox x:Name="EmailBox" Margin="0,2,0,8"/>
-                        <TextBlock Text="8 haneli PIN" FontWeight="Bold"/>
-                        <PasswordBox x:Name="PinBox" Margin="0,2,0,8"/>
-                        <TextBlock Text="Geçerlilik (yıl)" FontWeight="Bold"/>
-                        <TextBox x:Name="ValidityBox" Text="2" Margin="0,2,0,8"/>
-                        <TextBlock Text="Görsel imza — dosyadan yükle (png/jpg)" FontWeight="Bold"/>
-                        <DockPanel Margin="0,2,0,8">
-                            <Button DockPanel.Dock="Right" Content="..." Width="36" Margin="6,0,0,0" Click="BrowseVisualClick"/>
-                            <TextBox x:Name="VisualPathBox"/>
-                        </DockPanel>
-                        <TextBlock Text="...veya imzayı buraya çizin (çizim varsa dosyanın yerine kullanılır)" FontWeight="Bold"/>
-                        <Border BorderBrush="#AAA" BorderThickness="1" Margin="0,4,0,4" Height="120">
-                            <InkCanvas x:Name="SignatureCanvas" Background="White"/>
+        <!-- ============ SIDEBAR ============ -->
+        <Border Grid.Column="0" Background="{StaticResource Navy}" ClipToBounds="True">
+            <DockPanel>
+                <!-- Marka -->
+                <Grid DockPanel.Dock="Top" Margin="16,20,12,18">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0" Orientation="Horizontal">
+                        <Border Width="54" Height="54" CornerRadius="27" Background="White" Padding="4">
+                            <Image Source="/Assets/selcuk-logo.jpg" RenderOptions.BitmapScalingMode="HighQuality"/>
                         </Border>
-                        <Button Content="Çizimi Temizle" Width="120" HorizontalAlignment="Left" Click="ClearCanvasClick" Margin="0,0,0,10"/>
-                        <TextBlock Text="Flash (USB) klasörü" FontWeight="Bold"/>
-                        <DockPanel Margin="0,2,0,12">
-                            <Button DockPanel.Dock="Right" Content="..." Width="36" Margin="6,0,0,0" Click="BrowseFlashClick"/>
-                            <TextBox x:Name="FlashPathBox"/>
-                        </DockPanel>
-                        <Button Content="Kullanıcı Oluştur ve Flash Hazırla" Width="260" HorizontalAlignment="Left" Click="EnrollClick"/>
-                        <TextBlock x:Name="EnrollStatus" Margin="0,12,0,0" TextWrapping="Wrap" Foreground="#444"/>
+                        <StackPanel x:Name="BrandText" Margin="13,0,0,0" VerticalAlignment="Center">
+                            <TextBlock Text="Selçuk Üniversitesi" Foreground="#B2C5DE" FontSize="12"/>
+                            <TextBlock FontSize="20" FontWeight="SemiBold">
+                                <Run Text="e-" Foreground="White"/><Run Text="İmza" Foreground="{StaticResource Gold}"/>
+                            </TextBlock>
+                        </StackPanel>
+                    </StackPanel>
+                    <Button Grid.Column="1" x:Name="CollapseBtn" Content="☰" Click="ToggleSidebar"
+                            VerticalAlignment="Center" Style="{StaticResource IconBtn}" ToolTip="Menüyü daralt/genişlet"/>
+                </Grid>
+
+                <!-- Alt: giriş / çıkış -->
+                <Border DockPanel.Dock="Bottom" BorderBrush="#1C3A63" BorderThickness="0,1,0,0" Padding="8,10">
+                    <Grid>
+                        <RadioButton x:Name="NavLogin" Style="{StaticResource NavItem}" Tag="🔑"
+                                     Content="Yönetici Girişi" GroupName="nav" Click="Nav_Click"/>
+                        <StackPanel x:Name="LoggedInBox" Visibility="Collapsed" Margin="12,2">
+                            <TextBlock x:Name="RoleText" Foreground="White" FontWeight="SemiBold" FontSize="12.5"/>
+                            <Button Content="Çıkış Yap" Click="LogoutClick" Background="Transparent"
+                                    Foreground="#9DB3CE" BorderThickness="0" HorizontalAlignment="Left"
+                                    Padding="0,4,0,0" Cursor="Hand" FontSize="12"/>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <!-- Nav -->
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="0,6">
+                        <RadioButton x:Name="NavSign" Style="{StaticResource NavItem}" Tag="✍" Content="Belge İmzala"
+                                     GroupName="nav" IsChecked="True" Click="Nav_Click"/>
+                        <RadioButton x:Name="NavHistory" Style="{StaticResource NavItem}" Tag="🕘" Content="İmza Geçmişim"
+                                     GroupName="nav" Click="Nav_Click"/>
+
+                        <TextBlock x:Name="AdminHeader" Text="YÖNETİM" Foreground="#6E86A6" FontSize="10.5"
+                                   FontWeight="SemiBold" Margin="20,14,0,4" Visibility="Collapsed"/>
+                        <RadioButton x:Name="NavEnroll" Style="{StaticResource NavItem}" Tag="👤" Content="Kullanıcı Kaydı"
+                                     GroupName="nav" Visibility="Collapsed" Click="Nav_Click"/>
+                        <RadioButton x:Name="NavUsers" Style="{StaticResource NavItem}" Tag="👥" Content="Kullanıcılar &amp; Yetkiler"
+                                     GroupName="nav" Visibility="Collapsed" Click="Nav_Click"/>
+                        <RadioButton x:Name="NavLogs" Style="{StaticResource NavItem}" Tag="📋" Content="Loglar"
+                                     GroupName="nav" Visibility="Collapsed" Click="Nav_Click"/>
+                        <RadioButton x:Name="NavCa" Style="{StaticResource NavItem}" Tag="🏛" Content="Sistem Kurulumu"
+                                     GroupName="nav" Visibility="Collapsed" Click="Nav_Click"/>
                     </StackPanel>
                 </ScrollViewer>
-            </TabItem>
+            </DockPanel>
+        </Border>
 
-            <!-- 4) KULLANICILAR / İPTAL -->
-            <TabItem Header="4. Kullanıcılar / İptal">
-                <DockPanel Margin="16">
-                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,10">
-                        <Button Content="Listeyi Yenile" Width="130" Click="RefreshUsersClick"/>
-                    </StackPanel>
-                    <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
-                        <TextBlock Text="Sertifika iptali (sertifika kimliği ile)" FontWeight="Bold"/>
-                        <DockPanel Margin="0,4,0,0">
-                            <Button DockPanel.Dock="Right" Content="İptal Et" Width="90" Margin="6,0,0,0" Click="RevokeClick"/>
-                            <TextBox x:Name="RevokeCertIdBox" Width="320" DockPanel.Dock="Left"/>
-                            <TextBox x:Name="RevokeReasonBox" Margin="6,0,0,0"/>
-                        </DockPanel>
-                        <TextBlock x:Name="UsersStatus" Margin="0,8,0,0" TextWrapping="Wrap" Foreground="#444"/>
-                    </StackPanel>
-                    <DataGrid x:Name="UsersGrid" IsReadOnly="True" AutoGenerateColumns="True"/>
-                </DockPanel>
-            </TabItem>
+        <!-- ============ İÇERİK ============ -->
+        <Grid Grid.Column="1">
 
-            <!-- 5) BELGE İMZALA (imzacı) -->
-            <TabItem Header="5. Belge İmzala">
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <StackPanel Margin="16" MaxWidth="640" HorizontalAlignment="Left">
-                        <TextBlock Text="İmzacı akışı: flash + PIN ile bir PDF imzalanır. Giriş gerektirmez." Foreground="#666" Margin="0,0,0,12" TextWrapping="Wrap"/>
-                        <TextBlock Text="Sunucu adresi" FontWeight="Bold"/>
-                        <TextBox x:Name="SignBaseUrlBox" Text="http://localhost:5080" Margin="0,2,0,8"/>
-                        <TextBlock Text="Flash (USB) klasörü" FontWeight="Bold"/>
-                        <DockPanel Margin="0,2,0,8">
-                            <Button DockPanel.Dock="Right" Content="..." Width="36" Margin="6,0,0,0" Click="BrowseSignFlashClick"/>
-                            <TextBox x:Name="SignFlashBox"/>
-                        </DockPanel>
-                        <TextBlock Text="8 haneli PIN" FontWeight="Bold"/>
-                        <PasswordBox x:Name="SignPinBox" Margin="0,2,0,8"/>
-                        <TextBlock Text="İmzalanacak PDF" FontWeight="Bold"/>
-                        <DockPanel Margin="0,2,0,8">
-                            <Button DockPanel.Dock="Right" Content="..." Width="36" Margin="6,0,0,0" Click="BrowseSignPdfClick"/>
-                            <TextBox x:Name="SignPdfBox"/>
-                        </DockPanel>
-                        <TextBlock Text="İmza konumu (PDF puntosu; başlangıç sol-üst)" FontWeight="Bold" Margin="0,4,0,2"/>
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="Sayfa" VerticalAlignment="Center"/>
-                            <TextBox x:Name="SignPageBox" Text="1" Width="44" Margin="4,0,12,0"/>
-                            <TextBlock Text="X" VerticalAlignment="Center"/>
-                            <TextBox x:Name="SignXBox" Text="350" Width="54" Margin="4,0,12,0"/>
-                            <TextBlock Text="Y" VerticalAlignment="Center"/>
-                            <TextBox x:Name="SignYBox" Text="700" Width="54" Margin="4,0,12,0"/>
-                            <TextBlock Text="En" VerticalAlignment="Center"/>
-                            <TextBox x:Name="SignWBox" Text="180" Width="54" Margin="4,0,12,0"/>
-                            <TextBlock Text="Boy" VerticalAlignment="Center"/>
-                            <TextBox x:Name="SignHBox" Text="60" Width="54" Margin="4,0,0,0"/>
+            <!--  Belge İmzala  -->
+            <Grid x:Name="SignView" Margin="26">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="380"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+
+                <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto" Margin="0,0,20,0">
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource H1}" Text="Belge İmzala"/>
+                        <TextBlock Style="{StaticResource MutedText}" Margin="0,0,0,16"
+                                   Text="Harici disk ve 8 haneli PIN'inizle bir PDF imzalayın. Giriş gerekmez."/>
+
+                        <Border Style="{StaticResource Card}" Margin="0,0,0,14">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource H2}" Text="Harici Disk"/>
+                                <TextBlock x:Name="FlashStatus" Style="{StaticResource MutedText}" Text="Flash aranıyor…"/>
+                                <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                                    <Button Content="Yeniden Tara" Style="{StaticResource BtnGhost}" Click="DetectFlashClick"/>
+                                    <Button Content="Klasör Seç" Style="{StaticResource BtnGhost}" Margin="8,0,0,0" Click="BrowseFlashSignClick"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <Border Style="{StaticResource Card}" Margin="0,0,0,14">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource H2}" Text="Belge"/>
+                                <Border x:Name="PdfDrop" AllowDrop="True" Drop="PdfDrop_Drop" DragOver="PdfDrop_DragOver"
+                                        DragLeave="PdfDrop_DragLeave" MouseLeftButtonUp="BrowseSignPdfClick"
+                                        Background="{StaticResource Surface2}" BorderBrush="{StaticResource Line}"
+                                        BorderThickness="2" CornerRadius="10" Padding="18" Cursor="Hand">
+                                    <StackPanel HorizontalAlignment="Center">
+                                        <TextBlock Text="📄" FontSize="22" HorizontalAlignment="Center"/>
+                                        <TextBlock x:Name="PdfStatus" Style="{StaticResource MutedText}" TextAlignment="Center"
+                                                   Text="PDF'i buraya sürükleyin ya da seçmek için tıklayın"/>
+                                    </StackPanel>
+                                </Border>
+                            </StackPanel>
+                        </Border>
+
+                        <Button Content="İmzala" Style="{StaticResource BtnPrimary}" HorizontalAlignment="Left"
+                                Padding="26,11" FontSize="14.5" Click="OpenPinModalClick"/>
+                        <TextBlock x:Name="SignStatus" Margin="0,12,0,0" Foreground="{StaticResource Muted}" TextWrapping="Wrap"/>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <Border Grid.Column="1" Style="{StaticResource Card}" Padding="14">
+                    <DockPanel>
+                        <StackPanel DockPanel.Dock="Top" Margin="4,0,0,8">
+                            <TextBlock Style="{StaticResource H2}" Text="Önizleme"/>
+                            <TextBlock Style="{StaticResource MutedText}" Text="PDF seçince sayfa burada görünür; imza kutusunu fareyle sürükleyin."/>
                         </StackPanel>
-
-                        <!-- PDF önizleme + fareyle konum seçimi -->
-                        <Button Content="PDF Önizle &amp; Konum Seç" Width="200" HorizontalAlignment="Left" Margin="0,10,0,0" Click="OpenPreviewClick"/>
-                        <TextBlock Text="Önizlemede imza kutusunu fareyle sürükleyin; X/Y değerleri otomatik güncellenir. En/Boy'u yukarıdan ayarlayabilirsiniz."
-                                   TextWrapping="Wrap" Foreground="#666" Margin="0,4,0,4"/>
-                        <Border BorderBrush="#AAA" BorderThickness="1" Height="360" Margin="0,4,0,0">
-                            <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
-                                <Grid HorizontalAlignment="Left" VerticalAlignment="Top">
+                        <Grid>
+                            <TextBlock x:Name="PreviewPlaceholder" Text="Henüz PDF seçilmedi"
+                                       Foreground="#9AA8B8" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto" Background="#EDF1F6">
+                                <Grid HorizontalAlignment="Center" VerticalAlignment="Center">
                                     <Image x:Name="PreviewImage" Stretch="None"/>
                                     <Canvas x:Name="PreviewCanvas" Background="Transparent"
                                             MouseLeftButtonDown="PlacementMouseDown" MouseMove="PlacementMouseMove" MouseLeftButtonUp="PlacementMouseUp">
@@ -157,90 +138,388 @@
                                     </Canvas>
                                 </Grid>
                             </ScrollViewer>
-                        </Border>
-                        <TextBlock x:Name="PreviewStatus" Margin="0,4,0,0" TextWrapping="Wrap" Foreground="#444"/>
+                        </Grid>
+                    </DockPanel>
+                </Border>
+            </Grid>
 
-                        <Button Content="İmzala ve Kaydet" Width="180" HorizontalAlignment="Left" Margin="0,12,0,0" Click="SignDocumentClick"/>
-                        <TextBlock x:Name="SignStatus" Margin="0,12,0,0" TextWrapping="Wrap" Foreground="#444"/>
-
-                        <Separator Margin="0,16,0,12"/>
-                        <TextBlock Text="İmza Geçmişim" FontWeight="Bold" FontSize="14" Margin="0,0,0,4"/>
-                        <TextBlock Text="Yukarıdaki flash klasörünü kullanarak bu flash'a ait imza kayıtlarını getirir (PIN gerekmez)."
-                                   TextWrapping="Wrap" Foreground="#666" Margin="0,0,0,8"/>
-                        <Button Content="Geçmişimi Getir" Width="150" HorizontalAlignment="Left" Click="LoadMyHistoryClick"/>
-                        <DataGrid x:Name="MyHistoryGrid" IsReadOnly="True" AutoGenerateColumns="True" Height="160" Margin="0,8,0,0"/>
-                        <TextBlock x:Name="MyHistoryStatus" Margin="0,8,0,0" TextWrapping="Wrap" Foreground="#444"/>
-                    </StackPanel>
-                </ScrollViewer>
-            </TabItem>
-
-            <!-- 6) ADMINLER (yalnızca süper admin) -->
-            <TabItem x:Name="AdminTab" Header="6. Adminler" Visibility="Collapsed">
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <StackPanel Margin="16" MaxWidth="680" HorizontalAlignment="Left">
-                        <TextBlock Text="Bu sekme yalnızca süper admine görünür. Yeni yönetici oluşturabilir, yetki verebilir/alabilir ve parola sıfırlayabilirsiniz."
-                                   TextWrapping="Wrap" Foreground="#666" Margin="0,0,0,12"/>
-
-                        <TextBlock Text="Yeni yönetici" FontWeight="Bold" FontSize="14" Margin="0,0,0,6"/>
-                        <TextBlock Text="Ad soyad"/>
-                        <TextBox x:Name="AdminFullNameBox" Margin="0,2,0,8"/>
-                        <TextBlock Text="Kullanıcı adı (giriş için)"/>
-                        <TextBox x:Name="AdminUsernameBox" Margin="0,2,0,8"/>
-                        <TextBlock Text="E-posta (opsiyonel)"/>
-                        <TextBox x:Name="AdminEmailBox" Margin="0,2,0,8"/>
-                        <TextBlock Text="Rol"/>
-                        <ComboBox x:Name="AdminRoleBox" Margin="0,2,0,8" SelectedIndex="0">
-                            <ComboBoxItem Content="admin"/>
-                            <ComboBoxItem Content="super_admin"/>
-                        </ComboBox>
-                        <TextBlock Text="Geçici parola (boş bırakılırsa sunucu üretir)"/>
-                        <TextBox x:Name="AdminTempPassBox" Margin="0,2,0,8"/>
-                        <Button Content="Yönetici Oluştur" Width="160" HorizontalAlignment="Left" Click="CreateAdminClick"/>
-                        <TextBlock x:Name="AdminCreateStatus" Margin="0,8,0,0" TextWrapping="Wrap" Foreground="#176d17"/>
-
-                        <Separator Margin="0,16,0,12"/>
-
-                        <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                            <TextBlock Text="Yöneticiler" FontWeight="Bold" FontSize="14" VerticalAlignment="Center"/>
-                            <Button Content="Listeyi Yenile" Width="130" Margin="16,0,0,0" Click="RefreshAdminsClick"/>
+            <!--  İmza Geçmişim  -->
+            <Grid x:Name="HistoryView" Margin="26" Visibility="Collapsed">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Top">
+                        <TextBlock Style="{StaticResource H1}" Text="İmza Geçmişim"/>
+                        <TextBlock Style="{StaticResource MutedText}" Text="Harici diskinizi seçip bu diske ait imza kayıtlarını görün (PIN gerekmez)."/>
+                        <StackPanel Orientation="Horizontal" Margin="0,12,0,8">
+                            <Button Content="Harici Disk Tara" Style="{StaticResource BtnGhost}" Click="HistoryDetectClick"/>
+                            <Button Content="Klasör Seç" Style="{StaticResource BtnGhost}" Margin="8,0,0,0" Click="HistoryBrowseClick"/>
+                            <Button Content="Geçmişi Getir" Style="{StaticResource BtnPrimary}" Margin="16,0,0,0" Click="LoadMyHistoryClick"/>
                         </StackPanel>
-                        <DataGrid x:Name="AdminsGrid" IsReadOnly="True" AutoGenerateColumns="True" Height="180" Margin="0,0,0,12"/>
-
-                        <TextBlock Text="Yetki değiştir / parola sıfırla (yönetici kimliği ile)" FontWeight="Bold" Margin="0,0,0,4"/>
-                        <DockPanel Margin="0,2,0,8">
-                            <TextBlock Text="Kimlik (id)" VerticalAlignment="Center" DockPanel.Dock="Left"/>
-                            <TextBox x:Name="AdminTargetIdBox" Margin="8,0,0,0"/>
-                        </DockPanel>
-                        <StackPanel Orientation="Horizontal">
-                            <ComboBox x:Name="SetRoleBox" Width="140" SelectedIndex="0">
-                                <ComboBoxItem Content="admin"/>
-                                <ComboBoxItem Content="super_admin"/>
-                                <ComboBoxItem Content="signer"/>
-                            </ComboBox>
-                            <Button Content="Rolü Uygula" Width="110" Margin="8,0,0,0" Click="SetAdminRoleClick"/>
-                            <Button Content="Parolayı Sıfırla" Width="130" Margin="16,0,0,0" Click="ResetAdminPasswordClick"/>
-                        </StackPanel>
-                        <TextBlock x:Name="AdminManageStatus" Margin="0,10,0,0" TextWrapping="Wrap" Foreground="#444"/>
+                        <TextBlock x:Name="HistoryStatus" Margin="0,0,0,12" Foreground="{StaticResource Muted}"/>
                     </StackPanel>
-                </ScrollViewer>
-            </TabItem>
-
-            <!-- 7) LOGLAR (denetim kayıtları) -->
-            <TabItem x:Name="LogTab" Header="7. Loglar" Visibility="Collapsed">
-                <DockPanel Margin="16">
-                    <StackPanel DockPanel.Dock="Top" Margin="0,0,0,10">
-                        <TextBlock Text="Sistemdeki tüm işlemlerin denetim kaydı (giriş, kullanıcı/admin oluşturma, imza, iptal...). Geriye dönük inceleme içindir."
-                                   TextWrapping="Wrap" Foreground="#666" Margin="0,0,0,10"/>
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="İşlem türü (opsiyonel filtre)" VerticalAlignment="Center"/>
-                            <TextBox x:Name="LogActionFilterBox" Width="180" Margin="8,0,0,0"/>
-                            <Button Content="Listeyi Yenile" Width="130" Margin="12,0,0,0" Click="RefreshLogsClick"/>
-                        </StackPanel>
-                        <TextBlock x:Name="LogStatus" Margin="0,8,0,0" TextWrapping="Wrap" Foreground="#444"/>
-                    </StackPanel>
-                    <DataGrid x:Name="LogsGrid" IsReadOnly="True" AutoGenerateColumns="True"/>
+                    <Border Style="{StaticResource Card}" Padding="0">
+                        <DataGrid x:Name="MyHistoryGrid" IsReadOnly="True" AutoGenerateColumns="True" HeadersVisibility="Column"/>
+                    </Border>
                 </DockPanel>
-            </TabItem>
-        </TabControl>
+            </Grid>
+
+            <!--  Kullanıcı Kaydı  -->
+            <Grid x:Name="EnrollView" Margin="26" Visibility="Collapsed">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="340"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Grid.Column="0" Margin="0,0,20,0">
+                    <TextBlock Style="{StaticResource H1}" Text="Kullanıcı Kaydı"/>
+                    <TextBlock Style="{StaticResource MutedText}" Text="Önce 'Sistem Kurulumu'ndan kök CA hazır olmalı."/>
+                    <Border Style="{StaticResource Card}" Margin="0,12,0,0">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource H2}" Text="Görsel imza"/>
+                            <TextBlock Style="{StaticResource MutedText}" Text="Aşağıya çizin ya da dosyadan yükleyin."/>
+                            <Border BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="8" Height="150" Margin="0,8,0,8">
+                                <InkCanvas x:Name="SignatureCanvas" Background="White"/>
+                            </Border>
+                            <StackPanel Orientation="Horizontal">
+                                <Button Content="Temizle" Style="{StaticResource BtnGhost}" Click="ClearCanvasClick"/>
+                                <Button Content="Dosyadan Yükle" Style="{StaticResource BtnGhost}" Margin="8,0,0,0" Click="BrowseVisualClick"/>
+                            </StackPanel>
+                            <TextBlock x:Name="VisualPathBox" Style="{StaticResource MutedText}" Margin="0,8,0,0" Text=""/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto">
+                    <Border Style="{StaticResource Card}">
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource H2}" Text="Kullanıcı bilgileri"/>
+                            <TextBlock Style="{StaticResource Label}" Text="Ad soyad"/>
+                            <TextBox x:Name="FullNameBox"/>
+                            <TextBlock Style="{StaticResource Label}" Text="Kurum kimliği (no)"/>
+                            <TextBox x:Name="IdentifierBox"/>
+                            <TextBlock Style="{StaticResource Label}" Text="E-posta"/>
+                            <TextBox x:Name="EmailBox"/>
+                            <Grid Margin="0,2,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="12"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock Style="{StaticResource Label}" Text="8 haneli PIN"/>
+                                    <PasswordBox x:Name="PinBox" MaxLength="8"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Style="{StaticResource Label}" Text="Geçerlilik (yıl)"/>
+                                    <TextBox x:Name="ValidityBox" Text="2"/>
+                                </StackPanel>
+                            </Grid>
+                            <TextBlock Style="{StaticResource Label}" Text="Harici Disk klasörü"/>
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Content="…" Width="40" Margin="6,0,0,0" Style="{StaticResource BtnGhost}" Click="BrowseFlashClick"/>
+                                <TextBox x:Name="FlashPathBox"/>
+                            </DockPanel>
+                            <Button Content="Kullanıcı Oluştur ve Flash Hazırla" Style="{StaticResource BtnPrimary}" Margin="0,16,0,0" HorizontalAlignment="Left" Click="EnrollClick"/>
+                            <TextBlock x:Name="EnrollStatus" Margin="0,12,0,0" Foreground="{StaticResource Muted}" TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </Border>
+                </ScrollViewer>
+            </Grid>
+
+            <!--  Kullanıcılar & Yetkiler  -->
+            <Grid x:Name="UsersView" Margin="26" Visibility="Collapsed">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Top">
+                        <TextBlock Style="{StaticResource H1}" Text="Kullanıcılar &amp; Yetkiler"/>
+                        <TextBlock Style="{StaticResource MutedText}" Text="Satıra çift tıklayın ya da seçip 'Düzenle' deyin. Rol ve durum buradan yönetilir."/>
+                        <StackPanel Orientation="Horizontal" Margin="0,12,0,10">
+                            <Button Content="Yenile" Style="{StaticResource BtnGhost}" Click="RefreshUsersClick"/>
+                            <Button Content="Seçiliyi Düzenle" Style="{StaticResource BtnPrimary}" Margin="8,0,0,0" Click="EditSelectedUserClick"/>
+                            <Button x:Name="NewAdminBtn" Content="Yeni Yönetici" Style="{StaticResource BtnGold}" Margin="8,0,0,0" Click="OpenCreateAdminClick"/>
+                        </StackPanel>
+                    </StackPanel>
+                    <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
+                        <TextBlock Style="{StaticResource H2}" Text="Sertifika iptal (acil durdurma)"/>
+                        <TextBlock Style="{StaticResource MutedText}" Text="Kayıp/ayrılan kullanıcı için sertifika kimliği ile iptal. İptal sonrası o imzalar 'geçersiz' döner."/>
+                        <DockPanel Margin="0,6,0,0">
+                            <Button DockPanel.Dock="Right" Content="İptal Et" Width="90" Margin="6,0,0,0" Style="{StaticResource BtnDanger}" Click="RevokeClick"/>
+                            <TextBox x:Name="RevokeReasonBox" DockPanel.Dock="Right" Width="200" Margin="6,0,0,0"/>
+                            <TextBox x:Name="RevokeCertIdBox"/>
+                        </DockPanel>
+                        <TextBlock x:Name="UsersStatus" Margin="0,8,0,0" Foreground="{StaticResource Muted}" TextWrapping="Wrap"/>
+                    </StackPanel>
+                    <Border Style="{StaticResource Card}" Padding="0">
+                        <DataGrid x:Name="UsersGrid" IsReadOnly="True" AutoGenerateColumns="False" HeadersVisibility="Column"
+                                  SelectionMode="Single" MouseDoubleClick="UsersGrid_DoubleClick">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Ad soyad" Binding="{Binding FullName}" Width="*"/>
+                                <DataGridTextColumn Header="Kimlik" Binding="{Binding Identifier}" Width="140"/>
+                                <DataGridTextColumn Header="Rol" Binding="{Binding Role}" Width="120"/>
+                                <DataGridTextColumn Header="Durum" Binding="{Binding Status}" Width="90"/>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </Border>
+                </DockPanel>
+            </Grid>
+
+            <!--  Loglar  -->
+            <Grid x:Name="LogsView" Margin="26" Visibility="Collapsed">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Top">
+                        <TextBlock Style="{StaticResource H1}" Text="Denetim Kayıtları"/>
+                        <TextBlock Style="{StaticResource MutedText}" Text="Sistemdeki tüm işlemler: ne zaman, kim, hangi PC, hangi IP."/>
+                        <StackPanel Orientation="Horizontal" Margin="0,12,0,10">
+                            <TextBox x:Name="LogActionFilterBox" Width="200" VerticalAlignment="Center"/>
+                            <Button Content="Yenile" Style="{StaticResource BtnPrimary}" Margin="8,0,0,0" Click="RefreshLogsClick"/>
+                            <TextBlock x:Name="LogStatus" VerticalAlignment="Center" Margin="12,0,0,0" Foreground="{StaticResource Muted}"/>
+                        </StackPanel>
+                    </StackPanel>
+                    <Border Style="{StaticResource Card}" Padding="0">
+                        <DataGrid x:Name="LogsGrid" IsReadOnly="True" AutoGenerateColumns="True" HeadersVisibility="Column"/>
+                    </Border>
+                </DockPanel>
+            </Grid>
+
+            <!--  Sistem Kurulumu (Kök CA)  -->
+            <Grid x:Name="CaView" Margin="26" Visibility="Collapsed">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel MaxWidth="560" HorizontalAlignment="Left">
+                        <TextBlock Style="{StaticResource H1}" Text="Sistem Kurulumu — Kök CA"/>
+                        <TextBlock Style="{StaticResource MutedText}"
+                                   Text="Kök CA, her kullanıcı sertifikasını imzalayan ana anahtardır. Bir kez oluşturulur; özel anahtarı PFX olarak bu bilgisayarda kalır, sunucuya yalnızca açık sertifikası kaydedilir."/>
+                        <Border Style="{StaticResource Card}" Margin="0,14,0,0">
+                            <StackPanel>
+                                <TextBlock Style="{StaticResource Label}" Text="CA adı"/>
+                                <TextBox x:Name="CaNameBox" Text="EImza Kök CA"/>
+                                <TextBlock Style="{StaticResource Label}" Text="PFX dosya yolu"/>
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Content="…" Width="40" Margin="6,0,0,0" Style="{StaticResource BtnGhost}" Click="BrowsePfxClick"/>
+                                    <TextBox x:Name="PfxPathBox"/>
+                                </DockPanel>
+                                <TextBlock Style="{StaticResource Label}" Text="PFX parolası"/>
+                                <PasswordBox x:Name="CaPasswordBox"/>
+                                <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
+                                    <Button Content="Oluştur ve Kaydet" Style="{StaticResource BtnPrimary}" Click="CreateCaClick"/>
+                                    <Button Content="Mevcut PFX'i Yükle" Style="{StaticResource BtnGhost}" Margin="8,0,0,0" Click="LoadCaClick"/>
+                                </StackPanel>
+                                <TextBlock x:Name="CaStatus" Margin="0,12,0,0" Foreground="{StaticResource Muted}" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
+            </Grid>
+        </Grid>
+
+        <!-- ============ MODAL KATMANI ============ -->
+        <Grid x:Name="ModalHost" Grid.ColumnSpan="2" Background="#99091A30" Visibility="Collapsed">
+
+            <!-- Giriş modal: sol form + sağ banner -->
+            <Border x:Name="LoginModal" Visibility="Collapsed" CornerRadius="16" Background="White"
+                    HorizontalAlignment="Center" VerticalAlignment="Center" Width="760" MaxHeight="620"
+                    ClipToBounds="True">
+                <Border.Effect>
+                    <DropShadowEffect BlurRadius="40" ShadowDepth="0" Opacity="0.35" Color="#0A2240"/>
+                </Border.Effect>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="360"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <!-- Sol: form -->
+                    <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto">
+                        <StackPanel Margin="34,32">
+                            <TextBlock Style="{StaticResource H1}" Text="Yönetici Girişi"/>
+                            <TextBlock Style="{StaticResource MutedText}" Margin="0,0,0,8"
+                                       Text="Yönetim işlemleri için giriş yapın."/>
+                            <TextBlock Style="{StaticResource Label}" Text="Kullanıcı adı"/>
+                            <TextBox x:Name="UsernameBox"/>
+                            <TextBlock Style="{StaticResource Label}" Text="Parola"/>
+                            <Grid>
+                                <PasswordBox x:Name="PasswordBox1" Padding="9,7,36,7"/>
+                                <TextBox x:Name="PasswordBox1Plain" Padding="9,7,36,7" Visibility="Collapsed"/>
+                                <ToggleButton x:Name="PasswordBox1Eye" Tag="PasswordBox1" Click="TogglePw" Content="👁"
+                                              HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0"
+                                              Background="Transparent" BorderThickness="0" Cursor="Hand" FontSize="14" ToolTip="Parolayı göster/gizle"/>
+                            </Grid>
+                            <Button Content="Giriş Yap" Style="{StaticResource BtnPrimary}" Margin="0,16,0,0" Click="LoginClick"/>
+                            <TextBlock x:Name="LoginStatus" Margin="0,10,0,0" Foreground="{StaticResource Muted}" TextWrapping="Wrap"/>
+                            <Button Content="Kapat" Style="{StaticResource BtnGhost}" Margin="0,10,0,0" HorizontalAlignment="Left" Click="CloseModalClick"/>
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <!-- Sağ: banner -->
+                    <Border Grid.Column="1" ClipToBounds="True">
+                        <Border.Background>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                <GradientStop Color="#143A6B" Offset="0"/>
+                                <GradientStop Color="#0A2240" Offset="1"/>
+                            </LinearGradientBrush>
+                        </Border.Background>
+                        <Grid>
+                            <Border Width="7" HorizontalAlignment="Left" Background="{StaticResource Gold}"/>
+                            <StackPanel Margin="40,0" VerticalAlignment="Center">
+                                <Border Width="78" Height="78" CornerRadius="39" Background="White" Padding="6" HorizontalAlignment="Left" Margin="0,0,0,18">
+                                    <Image Source="/Assets/selcuk-logo.jpg" RenderOptions.BitmapScalingMode="HighQuality"/>
+                                </Border>
+                                <TextBlock Foreground="White" FontSize="23" FontWeight="SemiBold" Text="Selçuk Üniversitesi"/>
+                                <TextBlock FontSize="23" FontWeight="SemiBold" Margin="0,0,0,10">
+                                    <Run Text="e-İmza" Foreground="{StaticResource Gold}"/>
+                                </TextBlock>
+                                <TextBlock Foreground="#C6D6EA" TextWrapping="Wrap" Margin="0,0,0,20"
+                                           Text="Kurum içi belge imzalama ve doğrulama yönetim paneli."/>
+                                <StackPanel Margin="0,2">
+                                    <TextBlock Foreground="#DCE6F2" Margin="0,3"><Run Text="✓  " Foreground="{StaticResource Gold}"/>Kullanıcı ve yetki yönetimi</TextBlock>
+                                    <TextBlock Foreground="#DCE6F2" Margin="0,3"><Run Text="✓  " Foreground="{StaticResource Gold}"/>Harici disk hazırlama ve sertifika</TextBlock>
+                                    <TextBlock Foreground="#DCE6F2" Margin="0,3"><Run Text="✓  " Foreground="{StaticResource Gold}"/>Denetim kayıtları ve iptal</TextBlock>
+                                </StackPanel>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                </Grid>
+            </Border>
+
+            <!-- Parola değiştirme modal (ilk girişten sonra, ayrı adım) -->
+            <Border x:Name="ChangePwModal" Visibility="Collapsed" CornerRadius="16" Background="White"
+                    HorizontalAlignment="Center" VerticalAlignment="Center" Width="760" MaxHeight="620" ClipToBounds="True">
+                <Border.Effect>
+                    <DropShadowEffect BlurRadius="40" ShadowDepth="0" Opacity="0.35" Color="#0A2240"/>
+                </Border.Effect>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="360"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <!-- Sol: form -->
+                    <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto">
+                        <StackPanel Margin="34,32">
+                            <TextBlock Style="{StaticResource H1}" Text="Parolanızı Belirleyin"/>
+                            <TextBlock Style="{StaticResource MutedText}" Margin="0,0,0,10" TextWrapping="Wrap"
+                                       Text="Güvenlik için ilk girişte, herkesçe bilinen geçici başlangıç parolasını kendi parolanızla değiştirmeniz gerekiyor. Bu adım bir kez yapılır."/>
+                            <TextBlock Style="{StaticResource Label}" Text="Yeni parola (en az 8 karakter)"/>
+                            <Grid>
+                                <PasswordBox x:Name="NewPasswordBox" Padding="9,7,36,7"/>
+                                <TextBox x:Name="NewPasswordBoxPlain" Padding="9,7,36,7" Visibility="Collapsed"/>
+                                <ToggleButton x:Name="NewPasswordBoxEye" Tag="NewPasswordBox" Click="TogglePw" Content="👁"
+                                              HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0"
+                                              Background="Transparent" BorderThickness="0" Cursor="Hand" FontSize="14"/>
+                            </Grid>
+                            <TextBlock Style="{StaticResource Label}" Text="Yeni parola (tekrar)"/>
+                            <Grid>
+                                <PasswordBox x:Name="NewPasswordBox2" Padding="9,7,36,7"/>
+                                <TextBox x:Name="NewPasswordBox2Plain" Padding="9,7,36,7" Visibility="Collapsed"/>
+                                <ToggleButton x:Name="NewPasswordBox2Eye" Tag="NewPasswordBox2" Click="TogglePw" Content="👁"
+                                              HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,8,0"
+                                              Background="Transparent" BorderThickness="0" Cursor="Hand" FontSize="14"/>
+                            </Grid>
+                            <Button Content="Parolayı Değiştir ve Gir" Style="{StaticResource BtnPrimary}" Margin="0,16,0,0" Click="ChangePasswordClick"/>
+                            <TextBlock x:Name="ChangePwStatus" Margin="0,10,0,0" Foreground="{StaticResource Muted}" TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <!-- Sağ: banner (giriş ile görsel benzerlik) -->
+                    <Border Grid.Column="1" ClipToBounds="True">
+                        <Border.Background>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                <GradientStop Color="#143A6B" Offset="0"/>
+                                <GradientStop Color="#0A2240" Offset="1"/>
+                            </LinearGradientBrush>
+                        </Border.Background>
+                        <Grid>
+                            <Border Width="7" HorizontalAlignment="Left" Background="{StaticResource Gold}"/>
+                            <StackPanel Margin="40,0" VerticalAlignment="Center">
+                                <Border Width="78" Height="78" CornerRadius="39" Background="White" Padding="6" HorizontalAlignment="Left" Margin="0,0,0,18">
+                                    <Image Source="/Assets/selcuk-logo.jpg" RenderOptions.BitmapScalingMode="HighQuality"/>
+                                </Border>
+                                <TextBlock Foreground="White" FontSize="22" FontWeight="SemiBold" Text="Tek adım kaldı"/>
+                                <TextBlock Foreground="#C6D6EA" TextWrapping="Wrap" Margin="0,8,0,20"
+                                           Text="Başlangıç parolası geçicidir ve güvenli değildir. Kendi parolanızı belirledikten sonra panele erişebilirsiniz."/>
+                                <TextBlock Foreground="#DCE6F2" Margin="0,3"><Run Text="✓  " Foreground="{StaticResource Gold}"/>Yalnızca size özel olur</TextBlock>
+                                <TextBlock Foreground="#DCE6F2" Margin="0,3"><Run Text="✓  " Foreground="{StaticResource Gold}"/>İstediğinizde değiştirebilirsiniz</TextBlock>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                </Grid>
+            </Border>
+
+            <!-- PIN modal -->
+            <Border x:Name="PinModal" Style="{StaticResource Card}" Width="360" Visibility="Collapsed"
+                    HorizontalAlignment="Center" VerticalAlignment="Center" Padding="28">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource H1}" Text="PIN ile imzala"/>
+                    <TextBlock Style="{StaticResource MutedText}" Text="İmzalamak için 8 haneli PIN'inizi girin."/>
+                    <TextBlock Style="{StaticResource Label}" Text="PIN"/>
+                    <PasswordBox x:Name="PinInput" MaxLength="8" FontSize="18"/>
+                    <TextBlock x:Name="PinError" Foreground="{StaticResource Bad}" Margin="0,8,0,0" TextWrapping="Wrap"/>
+                    <StackPanel Orientation="Horizontal" Margin="0,16,0,0" HorizontalAlignment="Right">
+                        <Button Content="Vazgeç" Style="{StaticResource BtnGhost}" Click="CloseModalClick"/>
+                        <Button x:Name="PinSignBtn" Content="İmzala" Style="{StaticResource BtnPrimary}" Margin="8,0,0,0" Click="DoSignClick"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- Onay modal -->
+            <Border x:Name="ConfirmModal" Style="{StaticResource Card}" Width="400" Visibility="Collapsed"
+                    HorizontalAlignment="Center" VerticalAlignment="Center" Padding="28">
+                <StackPanel>
+                    <TextBlock Text="✓" FontSize="34" Foreground="{StaticResource Ok}" HorizontalAlignment="Center"/>
+                    <TextBlock Style="{StaticResource H1}" Text="Belge imzalandı" HorizontalAlignment="Center"/>
+                    <TextBlock x:Name="ConfirmDetail" Style="{StaticResource MutedText}" TextAlignment="Center" TextWrapping="Wrap"/>
+                    <StackPanel Orientation="Horizontal" Margin="0,18,0,0" HorizontalAlignment="Center">
+                        <Button Content="PDF'i Kaydet" Style="{StaticResource BtnPrimary}" Click="SaveSignedPdfClick"/>
+                        <Button Content="Kapat" Style="{StaticResource BtnGhost}" Margin="8,0,0,0" Click="CloseModalClick"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- Kullanıcı düzenle modal -->
+            <Border x:Name="UserEditModal" Style="{StaticResource Card}" Width="380" Visibility="Collapsed"
+                    HorizontalAlignment="Center" VerticalAlignment="Center" Padding="28">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource H1}" Text="Kullanıcıyı düzenle"/>
+                    <TextBlock x:Name="EditUserName" Style="{StaticResource MutedText}"/>
+                    <TextBlock Style="{StaticResource Label}" Text="Rol / yetki"/>
+                    <ComboBox x:Name="EditRoleBox" Height="34">
+                        <ComboBoxItem Content="signer"/>
+                        <ComboBoxItem Content="admin"/>
+                        <ComboBoxItem Content="super_admin"/>
+                    </ComboBox>
+                    <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
+                        <Button Content="Rolü Kaydet" Style="{StaticResource BtnPrimary}" Click="SaveRoleClick"/>
+                        <Button x:Name="ToggleStatusBtn" Content="Pasifleştir" Style="{StaticResource BtnGhost}" Margin="8,0,0,0" Click="ToggleUserStatusClick"/>
+                    </StackPanel>
+                    <TextBlock x:Name="EditUserStatus" Margin="0,10,0,0" Foreground="{StaticResource Muted}" TextWrapping="Wrap"/>
+                    <Button Content="Kapat" Style="{StaticResource BtnGhost}" Margin="0,14,0,0" HorizontalAlignment="Right" Click="CloseModalClick"/>
+                </StackPanel>
+            </Border>
+
+            <!-- Yeni yönetici modal -->
+            <Border x:Name="CreateAdminModal" Style="{StaticResource Card}" Width="380" Visibility="Collapsed"
+                    HorizontalAlignment="Center" VerticalAlignment="Center" Padding="28">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource H1}" Text="Yeni Yönetici"/>
+                    <TextBlock Style="{StaticResource MutedText}" TextWrapping="Wrap"
+                               Text="Yönetici de sistemde bir kullanıcı kaydıdır. Geçici parola üretilir; kişiye elden verin, ilk girişte değiştirir."/>
+                    <TextBlock Style="{StaticResource Label}" Text="Ad soyad"/>
+                    <TextBox x:Name="NewAdminFullName"/>
+                    <TextBlock Style="{StaticResource Label}" Text="Kurum kimliği (no)"/>
+                    <TextBox x:Name="NewAdminIdentifier"/>
+                    <TextBlock Style="{StaticResource Label}" Text="E-posta"/>
+                    <TextBox x:Name="NewAdminEmail"/>
+                    <TextBlock Style="{StaticResource Label}" Text="Kullanıcı adı (giriş için)"/>
+                    <TextBox x:Name="NewAdminUsername"/>
+                    <TextBlock Style="{StaticResource Label}" Text="Rol"/>
+                    <ComboBox x:Name="NewAdminRole" Height="34" SelectedIndex="0">
+                        <ComboBoxItem Content="admin"/>
+                        <ComboBoxItem Content="super_admin"/>
+                    </ComboBox>
+                    <StackPanel Orientation="Horizontal" Margin="0,16,0,0" HorizontalAlignment="Right">
+                        <Button Content="Vazgeç" Style="{StaticResource BtnGhost}" Click="CloseModalClick"/>
+                        <Button Content="Oluştur" Style="{StaticResource BtnPrimary}" Margin="8,0,0,0" Click="CreateAdminClick"/>
+                    </StackPanel>
+                    <TextBlock x:Name="CreateAdminStatus" Margin="0,10,0,0" Foreground="{StaticResource Ok}" TextWrapping="Wrap"/>
+                </StackPanel>
+            </Border>
+        </Grid>
     </Grid>
 </Window>

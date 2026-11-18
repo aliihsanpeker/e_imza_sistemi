@@ -13,7 +13,7 @@ namespace EImza.Api.Controllers;
 /// </summary>
 [ApiController]
 [Route("api/activity-logs")]
-[Authorize(Roles = Roles.AdminOrSuperAdmin)]
+[Authorize(Roles = Roles.SuperAdmin)]
 public class ActivityLogsController(EImzaDbContext db) : ControllerBase
 {
     /// <summary>

@@ -1,7 +1,7 @@
 namespace EImza.Api.Dtos;
 
 /// <summary>Süper adminin yeni yönetici oluşturması. TempPassword boşsa sunucu üretir.</summary>
-public record CreateAdminRequest(string FullName, string Username, string? Email, string? Role, string? TempPassword);
+public record CreateAdminRequest(string FullName, string Username, string? Identifier, string? Email, string? Role, string? TempPassword);
 
 /// <summary>Oluşturulan yönetici + elden verilecek geçici parola (bir kez döner).</summary>
 public record CreateAdminResponse(Guid Id, string Username, string Role, string TempPassword);
