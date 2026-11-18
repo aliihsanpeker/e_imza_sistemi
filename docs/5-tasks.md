@@ -80,17 +80,18 @@ Fazlar sırayla ilerler. Her görev tamamlandıkça işaretlenir.
 
 ---
 
-## Faz 5 — Web: Doğrulama
-- [ ] PDF yükleme arayüzü
-- [ ] Backend doğrulama çağrısı
-- [ ] Sonuç ekranı (geçerli / geçersiz / bulunamadı) + imzalayan + tarih
-- [ ] Hata/edge durumları (bozuk dosya, çok büyük dosya)
+## Faz 5 — Web: Doğrulama ✅ (canlı tarayıcıda doğrulandı)
+> React + Vite (TypeScript), minimal. Backend'e karşı tarayıcıda test edildi.
+- [x] PDF yükleme arayüzü
+- [x] Backend doğrulama çağrısı (`/api/verify`, CORS ile)
+- [x] Sonuç ekranı (geçerli / geçersiz / bulunamadı) + imzalayan + tarih
+- [ ] Hata/edge durumları detaylandırma (bozuk/çok büyük dosya) — temel hata gösterimi var
 
 ---
 
-## Faz 6 — Web: Uygulama Dağıtımı
-- [ ] İndirme sayfası (son sürüm + sürüm notları)
-- [ ] Backend'den sürüm bilgisi çekme
+## Faz 6 — Web: Uygulama Dağıtımı ✅
+- [x] İndirme sayfası (son sürüm + sürüm notları)
+- [x] Backend'den sürüm bilgisi çekme (`/api/app/latest`, canlı test edildi)
 
 ---
 

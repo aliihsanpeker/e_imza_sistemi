@@ -37,4 +37,24 @@ Tüm tasarım ve işletim dokümanları [`docs/`](docs/) altındadır. Başlang�
 
 ## Geliştirme durumu
 
-Görev listesi ve fazlar: [docs/5-tasks.md](docs/5-tasks.md).
+Çekirdek sistem uçtan uca çalışır durumda ve canlı veritabanına karşı doğrulandı:
+
+- **Faz 0–1** ✅ İskelet + kripto çekirdeği (`EImza.Core`, TDD, 27 test)
+- **Faz 2** ✅ Backend API + PostgreSQL (JWT admin, doğrulama, loglama)
+- **Faz 3** ✅ Masaüstü admin (kök CA, kullanıcı/anahtar üretimi, flash kurulumu)
+- **Faz 4** ✅ Masaüstü imzalama (PDF'e görsel imza + imzala + gönder)
+- **Faz 5–6** ✅ Web (belge doğrulama + uygulama indirme)
+- **Faz 7–8** ⏳ Sunum hazırlığı + sunucu geçişi
+
+Ayrıntılı görev listesi: [docs/5-tasks.md](docs/5-tasks.md).
+
+### Hızlı çalıştırma (geliştirme)
+
+1. PostgreSQL'i başlat: `scripts/postgres-baslat.bat`
+2. Backend: `dotnet run --project backend/EImza.Api` → `http://localhost:5080`
+   (ilk açılışta veritabanını, tabloları ve admin'i otomatik kurar)
+3. Web: `cd web/frontend && npm run dev` → `http://localhost:5173`
+4. Masaüstü: `dotnet run --project desktop/EImza.Desktop`
+
+Başlangıç admin: kullanıcı `admin`, parola `degistir-beni-123` (appsettings `Seed`;
+ilk girişte değiştirin). Ayrıntılı kurulum: [docs/3-sunum-pc-ayarlari.md](docs/3-sunum-pc-ayarlari.md).

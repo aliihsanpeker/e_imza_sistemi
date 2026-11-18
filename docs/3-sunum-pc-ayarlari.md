@@ -5,6 +5,28 @@ arkadaşlar/jüri yerel IP'me bağlanır. (Dışarıya açmak gerekmez.)
 
 ---
 
+## Bu makinede hâlihazırda hazır olanlar (geliştirme ortamı)
+
+> Aşağıdaki genel rehber ilk kurulum içindir. Bu geliştirme makinesinde kurulum
+> zaten yapıldı ve canlı test edildi:
+>
+> - **PostgreSQL 16** kuruldu; veri kümesi: `%USERPROFILE%\eimza-pgdata`
+>   (kullanıcı `postgres`, parola `postgres`, port 5432). **Windows servisi değil** —
+>   bilgisayar açılınca kendiliğinden başlamaz.
+>   - Başlat: `scripts/postgres-baslat.bat` · Durdur: `scripts/postgres-durdur.bat`
+> - **Backend** açılışta veritabanını, tabloları ve ilk admin'i **otomatik oluşturur**
+>   (ayrı `dotnet ef database update` / seed komutu gerekmez). Port: **5080**.
+> - **Web** dev sunucusu: `cd web/frontend && npm run dev` → **5173**.
+>   (Not: port vermek için `npm run dev` yeterli; `-- --port` argümanı vite'a yanlış geçer.)
+> - Başlangıç admin: `admin` / `degistir-beni-123`.
+> - pgAdmin 4 ile bağlanmak: host `localhost`, port `5432`, user/parola `postgres`.
+>
+> İleride kalıcılık istenirse PostgreSQL "Manual" başlatmalı bir Windows servisi
+> olarak kaydedilebilir (yönetici gerektirir); otomatik açılışı istemiyorsanız bu
+> haliyle (elle başlatma) kalması yeterli.
+
+---
+
 ## 1. Gerekli kurulumlar
 | Yazılım | Nasıl kontrol edilir |
 |---|---|
