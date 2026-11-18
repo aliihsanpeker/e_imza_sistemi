@@ -15,7 +15,7 @@ E-İmza Sistemi'nin tüm tasarım ve işletim dokümanları.
 | 7 | [7-hesaplar.md](7-hesaplar.md) | Roller, yetki matrisi, PIN politikası |
 | 8 | [8-api-sozlesmesi.md](8-api-sozlesmesi.md) | Backend REST API uçları |
 | 9 | [9-guvenlik.md](9-guvenlik.md) | Güvenlik modeli, tehdit modeli, sınırlamalar |
-| 10 | [10-ileride-gelistirmeler.md](10-ileride-gelistirmeler.md) | İleride (QR, üni entegrasyonu, token...) |
+| 10 | [10-ileride-gelistirmeler.md](10-ileride-gelistirmeler.md) | İleride (üni entegrasyonu, token, PAdES...) |
 | 11 | [11-sozluk.md](11-sozluk.md) | Temel kavramların sözlüğü |
 
 ## Hızlı bağlantılar

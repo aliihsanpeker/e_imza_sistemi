@@ -109,7 +109,6 @@ Fazlar sırayla ilerler. Her görev tamamlandıkça işaretlenir.
 ---
 
 ## İleride (bu projede değil)
-- [ ] QR ile doğrulama (belgeye otomatik doğrulama kodu)
 - [ ] Selçuk Üniversitesi entegrasyonu
 - [ ] Akıllı kart / donanım token
 > Detay: [10-ileride-gelistirmeler.md](10-ileride-gelistirmeler.md)
