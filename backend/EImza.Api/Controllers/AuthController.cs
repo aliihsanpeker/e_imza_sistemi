@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using EImza.Api.Auth;
 using EImza.Api.Data;
 using EImza.Api.Dtos;
 using EImza.Api.Services;
@@ -19,7 +20,9 @@ public class AuthController(EImzaDbContext db, TokenService tokens, IActivityLog
     public async Task<IActionResult> Login([FromBody] LoginRequest req)
     {
         var user = await db.Users.FirstOrDefaultAsync(u =>
-            u.Username == req.Username && u.Role == "admin" && u.Status == "active");
+            u.Username == req.Username &&
+            (u.Role == Roles.Admin || u.Role == Roles.SuperAdmin) &&
+            u.Status == "active");
 
         if (user?.PasswordHash is null || !PasswordHasher.Verify(req.Password, user.PasswordHash))
         {
@@ -28,11 +31,11 @@ public class AuthController(EImzaDbContext db, TokenService tokens, IActivityLog
         }
 
         var token = tokens.CreateAdminToken(user);
-        await log.WriteAsync("admin", user.Id, "login", ip: Ip);
-        return Ok(new LoginResponse(token, user.MustChangePassword));
+        await log.WriteAsync(user.Role, user.Id, "login", ip: Ip);
+        return Ok(new LoginResponse(token, user.MustChangePassword, user.Role));
     }
 
-    [Authorize(Roles = "admin")]
+    [Authorize(Roles = Roles.AdminOrSuperAdmin)]
     [HttpPost("change-password")]
     public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordRequest req)
     {

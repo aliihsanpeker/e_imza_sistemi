@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using EImza.Api.Auth;
 using EImza.Api.Data;
 using EImza.Api.Data.Entities;
 using EImza.Api.Dtos;
@@ -17,7 +18,7 @@ public class CertificatesController(EImzaDbContext db, IActivityLogger log) : Co
     private Guid AdminId => Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
 
     /// <summary>Admin, anahtar üretimi sonrası kullanıcının açık anahtar/sertifikasını kaydeder.</summary>
-    [Authorize(Roles = "admin")]
+    [Authorize(Roles = Roles.AdminOrSuperAdmin)]
     [HttpPost]
     public async Task<IActionResult> Register([FromBody] RegisterCertificateRequest req)
     {
@@ -42,7 +43,7 @@ public class CertificatesController(EImzaDbContext db, IActivityLogger log) : Co
             new CertificateResponse(cert.Id, cert.UserId, cert.SerialNumber, cert.ValidFrom, cert.ValidTo, cert.Status, cert.CertificatePem));
     }
 
-    [Authorize(Roles = "admin")]
+    [Authorize(Roles = Roles.AdminOrSuperAdmin)]
     [HttpPost("{id:guid}/revoke")]
     public async Task<IActionResult> Revoke(Guid id, [FromBody] RevokeCertificateRequest req)
     {

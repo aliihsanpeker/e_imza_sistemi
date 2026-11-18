@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using EImza.Api.Auth;
 using EImza.Api.Data;
 using EImza.Api.Data.Entities;
 using EImza.Api.Dtos;
@@ -38,7 +39,7 @@ public class AppVersionsController(EImzaDbContext db, IActivityLogger log) : Con
     }
 
     /// <summary>Admin yeni sürüm yayınlar.</summary>
-    [Authorize(Roles = "admin")]
+    [Authorize(Roles = Roles.AdminOrSuperAdmin)]
     [HttpPost("versions")]
     public async Task<IActionResult> Publish([FromBody] CreateAppVersionRequest req)
     {

@@ -26,9 +26,14 @@ public partial class MainWindow : Window
         {
             State.Connect(BaseUrlBox.Text.Trim());
             var result = await State.Api!.LoginAsync(UsernameBox.Text.Trim(), PasswordBox1.Password);
+
+            // "Adminler" sekmesi yalnızca süper admine görünür.
+            AdminTab.Visibility = State.Api.IsSuperAdmin ? Visibility.Visible : Visibility.Collapsed;
+
+            var roleLabel = State.Api.IsSuperAdmin ? "süper admin" : "admin";
             LoginStatus.Text = result.MustChangePassword
-                ? "Giriş başarılı. (Not: başlangıç parolasını değiştirmeniz önerilir.)"
-                : "Giriş başarılı.";
+                ? $"Giriş başarılı ({roleLabel}). (Not: başlangıç parolasını değiştirmeniz önerilir.)"
+                : $"Giriş başarılı ({roleLabel}).";
         }
         catch (Exception ex) { LoginStatus.Text = "Giriş başarısız: " + ex.Message; }
     }
@@ -175,6 +180,66 @@ public partial class MainWindow : Window
             SignStatus.Text = "PIN hatalı veya flash bozuk.";
         }
         catch (Exception ex) { SignStatus.Text = "Hata: " + ex.Message; }
+    }
+
+    // ---- 6) Adminler (süper admin) ----
+    private async void CreateAdminClick(object sender, RoutedEventArgs e)
+    {
+        if (!RequireLogin(AdminCreateStatus)) return;
+        var username = AdminUsernameBox.Text.Trim();
+        if (username.Length < 3) { AdminCreateStatus.Text = "Kullanıcı adı en az 3 karakter olmalı."; return; }
+        var role = (AdminRoleBox.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "admin";
+        var tempPass = string.IsNullOrWhiteSpace(AdminTempPassBox.Text) ? null : AdminTempPassBox.Text.Trim();
+        try
+        {
+            var result = await State.Api!.CreateAdminAsync(
+                AdminFullNameBox.Text.Trim(), username, AdminEmailBox.Text.Trim(), role, tempPass);
+            AdminCreateStatus.Text =
+                $"Yönetici oluşturuldu: {result.Username} ({result.Role}).\n" +
+                $"Geçici parola: {result.TempPassword}\n" +
+                "Bu parolayı kişiye elden verin; ilk girişte değiştirmesi gerekir. (Parola bir daha gösterilmez.)";
+            AdminUsernameBox.Clear(); AdminFullNameBox.Clear(); AdminEmailBox.Clear(); AdminTempPassBox.Clear();
+            await RefreshAdminsAsync();
+        }
+        catch (Exception ex) { AdminCreateStatus.Text = "Hata: " + ex.Message; }
+    }
+
+    private async void RefreshAdminsClick(object sender, RoutedEventArgs e)
+    {
+        if (!RequireLogin(AdminManageStatus)) return;
+        await RefreshAdminsAsync();
+    }
+
+    private async Task RefreshAdminsAsync()
+    {
+        try { AdminsGrid.ItemsSource = await State.Api!.ListAdminsAsync(); AdminManageStatus.Text = ""; }
+        catch (Exception ex) { AdminManageStatus.Text = "Hata: " + ex.Message; }
+    }
+
+    private async void SetAdminRoleClick(object sender, RoutedEventArgs e)
+    {
+        if (!RequireLogin(AdminManageStatus)) return;
+        if (!Guid.TryParse(AdminTargetIdBox.Text.Trim(), out var id)) { AdminManageStatus.Text = "Geçerli bir yönetici kimliği girin."; return; }
+        var role = (SetRoleBox.SelectedItem as ComboBoxItem)?.Content?.ToString() ?? "admin";
+        try
+        {
+            await State.Api!.SetAdminRoleAsync(id, role);
+            AdminManageStatus.Text = $"Rol güncellendi: {role}.";
+            await RefreshAdminsAsync();
+        }
+        catch (Exception ex) { AdminManageStatus.Text = "Hata: " + ex.Message; }
+    }
+
+    private async void ResetAdminPasswordClick(object sender, RoutedEventArgs e)
+    {
+        if (!RequireLogin(AdminManageStatus)) return;
+        if (!Guid.TryParse(AdminTargetIdBox.Text.Trim(), out var id)) { AdminManageStatus.Text = "Geçerli bir yönetici kimliği girin."; return; }
+        try
+        {
+            var result = await State.Api!.ResetAdminPasswordAsync(id, null);
+            AdminManageStatus.Text = $"Yeni geçici parola: {result.TempPassword}\nKişiye elden verin; ilk girişte değiştirmesi gerekir.";
+        }
+        catch (Exception ex) { AdminManageStatus.Text = "Hata: " + ex.Message; }
     }
 
     // ---- Yardımcılar ----

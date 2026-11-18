@@ -1,11 +1,22 @@
 # Hesaplar ve Yetki Düzeyleri
 
 ## Roller
-### 1. Yönetici (Admin)
+### 1. Süper Admin (Super Admin)
+- **Nerede:** Sadece masaüstü uygulaması (admin paneli, "6. Adminler" sekmesi)
+- **Giriş:** Kullanıcı adı + parola (Argon2 ile `users` tablosunda)
+- **Yetkiler:** Adminin tüm yetkileri **+ yönetici yönetimi:**
+  - Yeni admin/süper admin **oluşturma** (giriş bilgisi ve geçici parola ile)
+  - Bir hesaba yönetici yetkisi **verme/alma** (rol değiştirme)
+  - Yöneticilerin parolasını **sıfırlama**
+- **Koruma:** Sistemde her zaman en az bir süper admin kalır (son süper adminin
+  yetkisi alınamaz).
+- **Sayı:** Birden fazla süper admin olabilir. İlk kurulumdaki başlangıç hesabı süper admindir.
+
+### 2. Yönetici (Admin)
 - **Nerede:** Sadece masaüstü uygulaması (admin paneli)
 - **Giriş:** Kullanıcı adı + parola (Argon2 ile `users` tablosunda)
-- **Sayı:** Birden fazla admin olabilir (her birinin ayrı kullanıcı adı). İstenirse
-  tek ortak admin hesabı da kullanılabilir — ikisi de desteklenir.
+- **Sayı:** Birden fazla admin olabilir (her birinin ayrı kullanıcı adı). Adminler
+  süper admin tarafından oluşturulur.
 - **Yetkiler:**
   - Kullanıcı (imzacı) oluşturma, pasifleştirme
   - Anahtar çifti üretme + flash kurulumu
@@ -13,8 +24,9 @@
   - Kök CA anahtarını yönetme (ilk kurulumda üretir, güvenli saklar)
   - Logları/denetim kayıtlarını görüntüleme
   - Masaüstü uygulama sürümü yayınlama
+- **Yetkisi YOK:** Admin oluşturma/yetki verme (bu yalnızca süper adminde)
 
-### 2. İmzacı (Signer)
+### 3. İmzacı (Signer)
 - **Nerede:** Masaüstü uygulaması
 - **Giriş/Kimlik:** Flash (özel anahtar) + 8 haneli PIN. Ayrı parola yok;
   kimlik = flash sahipliği + PIN bilgisi.
@@ -23,7 +35,7 @@
   - Kendi imza geçmişini görme
 - **Yetkisi YOK:** Kullanıcı/anahtar oluşturma, iptal, başkasının kayıtları
 
-### 3. Doğrulayıcı (Verifier)
+### 4. Doğrulayıcı (Verifier)
 - **Nerede:** Web sitesi
 - **Giriş:** Yok (herkese açık)
 - **Yetkiler:**
@@ -31,24 +43,29 @@
   - Masaüstü uygulamasını indirme
 
 ## Yetki Matrisi
-| İşlem | Admin | İmzacı | Doğrulayıcı |
-|---|:--:|:--:|:--:|
-| Kullanıcı oluştur | ✅ | ❌ | ❌ |
-| Anahtar üret / flash kur | ✅ | ❌ | ❌ |
-| Sertifika iptal | ✅ | ❌ | ❌ |
-| Belge imzala | ✅* | ✅ | ❌ |
-| İmza geçmişi (kendi) | ✅ | ✅ | ❌ |
-| Logları görüntüle | ✅ | ❌ | ❌ |
-| Belge doğrula | ✅ | ✅ | ✅ |
-| Uygulama indir | ✅ | ✅ | ✅ |
+| İşlem | Süper Admin | Admin | İmzacı | Doğrulayıcı |
+|---|:--:|:--:|:--:|:--:|
+| Admin oluştur / yetki ver-al / parola sıfırla | ✅ | ❌ | ❌ | ❌ |
+| Kullanıcı oluştur | ✅ | ✅ | ❌ | ❌ |
+| Anahtar üret / flash kur | ✅ | ✅ | ❌ | ❌ |
+| Sertifika iptal | ✅ | ✅ | ❌ | ❌ |
+| Belge imzala | ✅* | ✅* | ✅ | ❌ |
+| İmza geçmişi (kendi) | ✅ | ✅ | ✅ | ❌ |
+| Logları görüntüle | ✅ | ✅ | ❌ | ❌ |
+| Belge doğrula | ✅ | ✅ | ✅ | ✅ |
+| Uygulama indir | ✅ | ✅ | ✅ | ✅ |
 
-(*Admin de kendi flash'iyle imzacı olabilir; bu ayrı bir rol değil.)
+(*Süper admin ve admin de kendi flash'iyle imzacı olabilir; bu ayrı bir rol değil.)
 
 ## İlk Kurulum (bootstrap)
 Sistem ilk çalıştığında seed ile:
-- 1 adet **kök CA** üretilir (özel anahtarı admin'de güvenli saklanır, DB'de değil)
-- 1 adet **başlangıç admin** hesabı (kullanıcı adı + geçici parola)
-- İlk girişte admin parolasını değiştirir
+- 1 adet **başlangıç süper admin** hesabı (kullanıcı adı + geçici parola;
+  `appsettings.json` → `Seed`). Varsayılan: kullanıcı adı `admin`, parola
+  `degistir-beni-123` — ilk girişte değiştirilir (`MustChangePassword`).
+- Kök CA sunucuda üretilmez; süper admin/admin masaüstünde üretir (özel anahtar
+  DB'de değil, güvenli saklanır).
+- Not: Eski kurulumda yalnızca `admin` rolü varsa, güncellemede o hesap otomatik
+  **süper admine** yükseltilir (tek üst yetkili kalır).
 
 ## PIN Politikası
 - 8 haneli sayısal PIN

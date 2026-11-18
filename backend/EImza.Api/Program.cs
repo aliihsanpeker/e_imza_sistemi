@@ -65,7 +65,10 @@ app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
 
-// Açılışta migration + başlangıç admin seed'i (PostgreSQL erişilebilir olmalı)
+// Açılışta migration + başlangıç süper admin seed'i (PostgreSQL erişilebilir olmalı)
 await DbSeeder.SeedAsync(app.Services);
 
 app.Run();
+
+// Entegrasyon testlerinin (WebApplicationFactory) erişebilmesi için.
+public partial class Program;

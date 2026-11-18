@@ -1,6 +1,6 @@
 namespace EImza.Api.Data.Entities;
 
-/// <summary>Sistemdeki kullanıcı: admin veya imzacı.</summary>
+/// <summary>Sistemdeki kullanıcı: süper admin, admin veya imzacı.</summary>
 public class User
 {
     public Guid Id { get; set; }
@@ -8,13 +8,13 @@ public class User
     public string Identifier { get; set; } = "";
     public string Email { get; set; } = "";
 
-    /// <summary>"admin" veya "signer".</summary>
+    /// <summary>"super_admin", "admin" veya "signer".</summary>
     public string Role { get; set; } = "signer";
 
-    /// <summary>Yalnızca admin için giriş adı.</summary>
+    /// <summary>Yalnızca admin/süper admin için giriş adı.</summary>
     public string? Username { get; set; }
 
-    /// <summary>Yalnızca admin için Argon2 parola özeti.</summary>
+    /// <summary>Yalnızca admin/süper admin için Argon2 parola özeti.</summary>
     public string? PasswordHash { get; set; }
 
     /// <summary>"active" veya "passive".</summary>

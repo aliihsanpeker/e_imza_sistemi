@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using EImza.Api.Auth;
 using EImza.Api.Data;
 using EImza.Api.Data.Entities;
 using EImza.Api.Dtos;
@@ -16,7 +17,7 @@ public class CaCertificatesController(EImzaDbContext db, IActivityLogger log) : 
     private string? Ip => HttpContext.Connection.RemoteIpAddress?.ToString();
 
     /// <summary>Admin, masaüstünde ürettiği kök CA'nın AÇIK sertifikasını kaydeder.</summary>
-    [Authorize(Roles = "admin")]
+    [Authorize(Roles = Roles.AdminOrSuperAdmin)]
     [HttpPost]
     public async Task<IActionResult> Register([FromBody] RegisterCaRequest req)
     {

@@ -9,15 +9,17 @@ Tüm `id`'ler `uuid`, tüm zamanlar `timestamptz`.
 | full_name | text | Ad soyad |
 | identifier | text | Ünvan/kurum içi kimlik no (TC değil) |
 | email | text | İletişim |
-| role | text | 'admin' veya 'signer' |
-| username | text (null) | Sadece admin için giriş adı (benzersiz) |
-| password_hash | text (null) | Sadece admin için Argon2 parola özeti |
+| role | text | 'super_admin', 'admin' veya 'signer' |
+| username | text (null) | Sadece admin/süper admin için giriş adı (benzersiz) |
+| password_hash | text (null) | Sadece admin/süper admin için Argon2 parola özeti |
 | status | text | 'active' / 'passive' |
 | created_at | timestamptz | Oluşturma zamanı |
-| created_by | uuid (null, FK users.id) | Oluşturan admin |
+| created_by | uuid (null, FK users.id) | Oluşturan admin/süper admin |
 
-> Birden fazla admin desteklenir (her birinin ayrı `username`'i olur). İsteğe
-> bağlı olarak tek ortak admin hesabı da kullanılabilir.
+> Birden fazla admin desteklenir (her birinin ayrı `username`'i olur). **Süper admin**
+> yeni admin/süper admin oluşturabilir, yetki verebilir/alabilir ve parola sıfırlayabilir;
+> **admin** eskisi gibi imzacı/flash işlerini yapar. Roller ayrı tablo değil, `role`
+> değeri ile ayrılır (ilişkiler tek `users` tablosunda kalır).
 
 ## ca_certificates — Kök CA Sertifikaları
 | Sütun | Tip | Açıklama |

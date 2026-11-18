@@ -95,6 +95,21 @@ Fazlar sırayla ilerler. Her görev tamamlandıkça işaretlenir.
 
 ---
 
+## Faz 6.5 — Süper Admin & Admin Rolleri ✅ (testlerle doğrulandı)
+> `users.role` genişletildi: `super_admin` / `admin` / `signer`. Ayrı tablo yok.
+> Backend entegrasyon testleri: 6 test geçiyor (EImza.Api.Tests).
+- [x] Rol modeli: `super_admin` eklendi; `Roles` sabitleri (tek kaynak)
+- [x] Seed: başlangıç hesabı **süper admin**; eski tek `admin` otomatik yükseltilir
+- [x] Giriş süper admine açıldı + yanıta `role` eklendi (masaüstü sekme görünürlüğü)
+- [x] Normal yönetim uçları `admin` + `super_admin`'e açıldı
+- [x] `AdminsController` (yalnızca süper admin): admin oluştur / listele / yetki ver-al / parola sıfırla
+- [x] Son süper admin koruması (düşürülemez)
+- [x] Masaüstü "6. Adminler" sekmesi (yalnızca süper admine görünür)
+- [x] Testler: süper admin admin açar, admin açamaz (403), yetkisiz (401), son süper admin korunur, regresyon
+- [ ] E-posta davet + doğrulama akışı (bilinçli olarak kapsam dışı — giriş kullanıcı adı ile)
+
+---
+
 ## Faz 7 — Sunum Hazırlığı
 - [ ] 3-sunum-pc-ayarlari.md adımlarını uygula
 - [ ] Uçtan uca prova (imzala → doğrula → değiştir → doğrula → bulunamadı)

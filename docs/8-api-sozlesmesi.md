@@ -11,13 +11,38 @@ Yanıt: `200 OK` · `{ "status": "ok" }`
 
 ---
 
-## Kimlik (Admin)
+## Kimlik (Admin / Süper Admin)
 ### `POST /api/auth/login`
 İstek: `{ "username": "admin", "password": "..." }`
-Yanıt: `{ "token": "<jwt>", "mustChangePassword": false }`
+Yanıt: `{ "token": "<jwt>", "mustChangePassword": false, "role": "super_admin" }`
+> `role`: `"super_admin"` veya `"admin"`. Masaüstü, "Adminler" sekmesini yalnızca
+> süper admine buna göre gösterir.
 
-### `POST /api/auth/change-password` 🔒admin
+### `POST /api/auth/change-password` 🔒admin/süper admin
 İstek: `{ "currentPassword": "...", "newPassword": "..." }`
+
+---
+
+## Yönetici Yönetimi 🔒süper admin
+> Yalnızca `super_admin` rolü erişir; `admin` için `403`, token yoksa `401`.
+
+### `POST /api/admins`
+Yeni yönetici oluşturur (varsayılan rol: admin). `tempPassword` boşsa sunucu üretir.
+İstek: `{ "fullName": "...", "username": "yonetici1", "email": "", "role": "admin", "tempPassword": null }`
+Yanıt: `{ "id": "<uuid>", "username": "yonetici1", "role": "admin", "tempPassword": "<elden-verilecek>" }`
+> `tempPassword` yanıtı bir kez döner; kişiye elden verilir, ilk girişte değiştirilir.
+
+### `GET /api/admins`
+Tüm yöneticileri (admin + süper admin) listeler.
+
+### `PATCH /api/admins/{id}/role`
+İstek: `{ "role": "admin" }` (`super_admin` | `admin` | `signer`).
+> `signer` = yönetici yetkisini al. Son aktif süper admin düşürülemez (`400 last_super_admin`).
+> Giriş bilgisi olmayan hesaba yönetici rolü verilemez (`400 no_credentials`).
+
+### `POST /api/admins/{id}/reset-password`
+İstek: `{ "tempPassword": null }` (boşsa sunucu üretir)
+Yanıt: `{ "tempPassword": "<yeni-gecici>" }` · hedef ilk girişte değiştirir.
 
 ---
 

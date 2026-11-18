@@ -9,14 +9,47 @@ public class ApiClient(HttpClient http)
     public string? Token { get; private set; }
     public bool IsAuthenticated => Token is not null;
 
+    /// <summary>Giriş yapan yöneticinin rolü: "super_admin" veya "admin".</summary>
+    public string? Role { get; private set; }
+    public bool IsSuperAdmin => Role == "super_admin";
+
     public async Task<LoginResult> LoginAsync(string username, string password)
     {
         var resp = await http.PostAsJsonAsync("/api/auth/login", new { username, password });
         await EnsureOkAsync(resp);
         var body = (await resp.Content.ReadFromJsonAsync<LoginResult>())!;
         Token = body.Token;
+        Role = body.Role;
         http.DefaultRequestHeaders.Authorization = new("Bearer", Token);
         return body;
+    }
+
+    // ---- Yönetici yönetimi (yalnızca süper admin) ----
+    public async Task<CreateAdminResult> CreateAdminAsync(string fullName, string username, string email, string role, string? tempPassword)
+    {
+        var resp = await http.PostAsJsonAsync("/api/admins", new { fullName, username, email, role, tempPassword });
+        await EnsureOkAsync(resp);
+        return (await resp.Content.ReadFromJsonAsync<CreateAdminResult>())!;
+    }
+
+    public async Task<IReadOnlyList<AdminResult>> ListAdminsAsync()
+    {
+        var resp = await http.GetAsync("/api/admins");
+        await EnsureOkAsync(resp);
+        return await resp.Content.ReadFromJsonAsync<List<AdminResult>>() ?? [];
+    }
+
+    public async Task SetAdminRoleAsync(Guid id, string role)
+    {
+        var resp = await http.PatchAsJsonAsync($"/api/admins/{id}/role", new { role });
+        await EnsureOkAsync(resp);
+    }
+
+    public async Task<ResetPasswordResult> ResetAdminPasswordAsync(Guid id, string? tempPassword)
+    {
+        var resp = await http.PostAsJsonAsync($"/api/admins/{id}/reset-password", new { tempPassword });
+        await EnsureOkAsync(resp);
+        return (await resp.Content.ReadFromJsonAsync<ResetPasswordResult>())!;
     }
 
     public async Task RegisterCaAsync(string name, string certificatePem)

@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using EImza.Api.Auth;
 using EImza.Api.Data;
 using EImza.Api.Data.Entities;
 using EImza.Api.Dtos;
@@ -11,7 +12,7 @@ namespace EImza.Api.Controllers;
 
 [ApiController]
 [Route("api/users")]
-[Authorize(Roles = "admin")]
+[Authorize(Roles = Roles.AdminOrSuperAdmin)]
 public class UsersController(EImzaDbContext db, IActivityLogger log) : ControllerBase
 {
     private Guid AdminId => Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
