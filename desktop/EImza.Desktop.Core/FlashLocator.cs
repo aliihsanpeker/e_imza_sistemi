@@ -1,5 +1,6 @@
 using System.IO;
 using System.Text.Json;
+using EImza.Core.Flash;
 
 namespace EImza.Desktop.Core;
 
@@ -24,22 +25,26 @@ public static class FlashLocator
         return null;
     }
 
-    /// <summary>Verilen klasör geçerli bir flash mı? Değilse null.</summary>
+    /// <summary>
+    /// Verilen klasör geçerli bir flash mı? Önce klasörün kendisine, sonra standart
+    /// '<see cref="FlashStore.FolderName"/>' alt klasörüne bakar. Değilse null.
+    /// </summary>
     public static FlashInfo? TryRead(string directory)
     {
-        try
+        foreach (var dir in new[] { directory, Path.Combine(directory, FlashStore.FolderName) })
         {
-            var userJson = Path.Combine(directory, "user.json");
-            var keyFile = Path.Combine(directory, "key.bin");
-            if (!File.Exists(userJson) || !File.Exists(keyFile)) return null;
+            try
+            {
+                var userJson = Path.Combine(dir, "user.json");
+                var keyFile = Path.Combine(dir, "key.bin");
+                if (!File.Exists(userJson) || !File.Exists(keyFile)) continue;
 
-            using var doc = JsonDocument.Parse(File.ReadAllText(userJson));
-            var name = doc.RootElement.TryGetProperty("fullName", out var n) ? n.GetString() : null;
-            return new FlashInfo(directory, string.IsNullOrWhiteSpace(name) ? "İmzacı" : name!);
+                using var doc = JsonDocument.Parse(File.ReadAllText(userJson));
+                var name = doc.RootElement.TryGetProperty("fullName", out var n) ? n.GetString() : null;
+                return new FlashInfo(dir, string.IsNullOrWhiteSpace(name) ? "İmzacı" : name!);
+            }
+            catch { /* bir sonraki adaya geç */ }
         }
-        catch
-        {
-            return null;
-        }
+        return null;
     }
 }

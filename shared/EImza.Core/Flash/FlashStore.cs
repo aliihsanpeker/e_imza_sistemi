@@ -10,6 +10,9 @@ public sealed record FlashBundle(
 /// <summary>Flash (USB klasörü) üzerine imza paketini yazar ve okur.</summary>
 public static class FlashStore
 {
+    /// <summary>Flash üzerinde paketin yazıldığı standart alt klasör adı.</summary>
+    public const string FolderName = "eimza";
+
     private const string KeyFile = "key.bin";          // PIN ile şifreli özel anahtar
     private const string CertFile = "certificate.pem"; // kullanıcı sertifikası
     private const string SignatureFile = "signature.img"; // görsel imza

@@ -16,8 +16,8 @@ public class CaCertificatesController(EImzaDbContext db, IActivityLogger log) : 
 {
     private string? Ip => HttpContext.Connection.RemoteIpAddress?.ToString();
 
-    /// <summary>Admin, masaüstünde ürettiği kök CA'nın AÇIK sertifikasını kaydeder.</summary>
-    [Authorize(Roles = Roles.AdminOrSuperAdmin)]
+    /// <summary>Kök CA'nın AÇIK sertifikasını kaydeder (yeni CA kurulumu): yalnızca süper admin.</summary>
+    [Authorize(Roles = Roles.SuperAdmin)]
     [HttpPost]
     public async Task<IActionResult> Register([FromBody] RegisterCaRequest req)
     {

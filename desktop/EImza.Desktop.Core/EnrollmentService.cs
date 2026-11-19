@@ -1,3 +1,4 @@
+using System.IO;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text.Json;
@@ -57,7 +58,9 @@ public class EnrollmentService(ApiClient api)
             fullName = req.FullName,
             identifier = req.Identifier,
         });
-        FlashStore.Write(req.FlashDirectory, new FlashBundle(encryptedKey, certPem, req.VisualSignature, userJson));
+        // Dosyalar seçilen klasörün köküne değil, standart 'eimza' alt klasörüne yazılır.
+        var flashDir = Path.Combine(req.FlashDirectory, FlashStore.FolderName);
+        FlashStore.Write(flashDir, new FlashBundle(encryptedKey, certPem, req.VisualSignature, userJson));
 
         return new EnrollmentResult(userId, certId, serialHex);
     }

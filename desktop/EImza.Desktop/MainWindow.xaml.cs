@@ -26,6 +26,8 @@ public partial class MainWindow : Window
     private bool _previewDragging;
     private byte[]? _signedPdf;
     private string _signedBaseName = "belge";
+    private int _signPageIndex;
+    private int _signPageCount = 1;
 
     // Kullanıcı kaydı
     private string? _enrollVisualPath;
@@ -79,10 +81,11 @@ public partial class MainWindow : Window
         var sup = State.IsSuperAdmin;
 
         AdminHeader.Visibility = inn ? Visibility.Visible : Visibility.Collapsed;
-        NavEnroll.Visibility = inn ? Visibility.Visible : Visibility.Collapsed;
-        NavUsers.Visibility = inn ? Visibility.Visible : Visibility.Collapsed;
-        NavLogs.Visibility = sup ? Visibility.Visible : Visibility.Collapsed;   // loglar yalnızca süper admin
-        NavCa.Visibility = sup ? Visibility.Visible : Visibility.Collapsed;
+        NavEnroll.Visibility = inn ? Visibility.Visible : Visibility.Collapsed;          // admin + süper admin: kullanıcı kaydı
+        NavUsers.Visibility = sup ? Visibility.Visible : Visibility.Collapsed;           // yetki yönetimi yalnızca süper admin
+        NavLogs.Visibility = sup ? Visibility.Visible : Visibility.Collapsed;            // loglar yalnızca süper admin
+        NavCa.Visibility = inn ? Visibility.Visible : Visibility.Collapsed;              // admin de kök CA'yı yükleyebilsin
+        CreateCaBtn.Visibility = sup ? Visibility.Visible : Visibility.Collapsed;        // yeni CA oluşturma yalnızca süper admin
         NewAdminBtn.Visibility = sup ? Visibility.Visible : Visibility.Collapsed;
 
         NavLogin.Visibility = inn ? Visibility.Collapsed : Visibility.Visible;
@@ -196,9 +199,18 @@ public partial class MainWindow : Window
         ApplyRoleState();
         LoginStatus.Text = "";
         PasswordBox1.Clear();
-        NavUsers.IsChecked = true;
-        ShowView(UsersView);
-        _ = RefreshUsersAsync();
+        // Rolüne göre uygun başlangıç ekranı: süper admin → yetki yönetimi, admin → kullanıcı kaydı.
+        if (State.IsSuperAdmin)
+        {
+            NavUsers.IsChecked = true;
+            ShowView(UsersView);
+            _ = RefreshUsersAsync();
+        }
+        else
+        {
+            NavEnroll.IsChecked = true;
+            ShowView(EnrollView);
+        }
     }
 
     private void LogoutClick(object sender, RoutedEventArgs e)
@@ -278,6 +290,8 @@ public partial class MainWindow : Window
             _signPdfName = Path.GetFileName(path);
             _signedBaseName = Path.GetFileNameWithoutExtension(path);
             PdfStatus.Text = _signPdfName;
+            try { _signPageCount = Math.Max(1, PdfStamper.GetPageCount(_signPdf)); } catch { _signPageCount = 1; }
+            _signPageIndex = _signPageCount - 1; // imza genelde son sayfaya atılır: son sayfaya aç
             RenderPreview();
         }
         catch (Exception ex) { PdfStatus.Text = "Okunamadı: " + ex.Message; }
@@ -288,15 +302,62 @@ public partial class MainWindow : Window
         if (_signPdf is null) return;
         try
         {
-            var img = PdfPreview.RenderPage(_signPdf, 0);
+            var img = PdfPreview.RenderPage(_signPdf, _signPageIndex);
             PreviewImage.Source = img;
             PreviewCanvas.Width = img.PixelWidth;
             PreviewCanvas.Height = img.PixelHeight;
+            // İmza, o an görüntülenen sayfaya atılır.
+            _placement = _placement with { PageNumber = _signPageIndex + 1 };
             SetRectFromPlacement();
             PlacementRect.Visibility = Visibility.Visible;
             PreviewPlaceholder.Visibility = Visibility.Collapsed;
+            UpdatePageLabel();
         }
         catch (Exception ex) { PreviewPlaceholder.Text = "Önizleme açılamadı: " + ex.Message; PreviewPlaceholder.Visibility = Visibility.Visible; }
+    }
+
+    private void UpdatePageLabel()
+    {
+        PageLabel.Text = $"/ {_signPageCount}";
+        PageInputBox.Text = (_signPageIndex + 1).ToString();
+        PrevPageBtn.IsEnabled = _signPageIndex > 0;
+        NextPageBtn.IsEnabled = _signPageIndex < _signPageCount - 1;
+    }
+
+    private void PrevPageClick(object sender, RoutedEventArgs e)
+    {
+        if (_signPdf is null || _signPageIndex <= 0) return;
+        _signPageIndex--;
+        RenderPreview();
+    }
+
+    private void NextPageClick(object sender, RoutedEventArgs e)
+    {
+        if (_signPdf is null || _signPageIndex >= _signPageCount - 1) return;
+        _signPageIndex++;
+        RenderPreview();
+    }
+
+    private void GoToPageClick(object sender, RoutedEventArgs e) => GoToTypedPage();
+
+    private void PageInputKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter) { GoToTypedPage(); e.Handled = true; }
+    }
+
+    private void GoToTypedPage()
+    {
+        if (_signPdf is null) return;
+        if (int.TryParse(PageInputBox.Text.Trim(), out var n))
+        {
+            n = Math.Max(1, Math.Min(_signPageCount, n));
+            _signPageIndex = n - 1;
+            RenderPreview();
+        }
+        else
+        {
+            PageInputBox.Text = (_signPageIndex + 1).ToString();
+        }
     }
 
     private void SetRectFromPlacement()
@@ -384,7 +445,7 @@ public partial class MainWindow : Window
     }
 
     // ---------------- Modal yardımcıları ----------------
-    private Border[] AllModals => new[] { LoginModal, ChangePwModal, PinModal, ConfirmModal, UserEditModal, CreateAdminModal };
+    private Border[] AllModals => new[] { LoginModal, ChangePwModal, PinModal, ConfirmModal, UserEditModal, CreateAdminModal, AdminPwModal, CaConfirmModal };
 
     private void ShowModal(Border card)
     {
@@ -438,7 +499,7 @@ public partial class MainWindow : Window
 
     private void BrowseVisualClick(object sender, RoutedEventArgs e)
     {
-        var dlg = new OpenFileDialog { Filter = "Görsel (*.png;*.jpg)|*.png;*.jpg" };
+        var dlg = new OpenFileDialog { Filter = "Görsel (*.png;*.jpg;*.jpeg)|*.png;*.jpg;*.jpeg" };
         if (dlg.ShowDialog() == true) { _enrollVisualPath = dlg.FileName; VisualPathBox.Text = Path.GetFileName(dlg.FileName); }
     }
 
@@ -468,7 +529,7 @@ public partial class MainWindow : Window
             var req = new EnrollmentRequest(FullNameBox.Text.Trim(), IdentifierBox.Text.Trim(), EmailBox.Text.Trim(),
                 pin, years, visual, FlashPathBox.Text.Trim());
             var result = await State.Enroll!.EnrollUserAsync(State.RootCa, req);
-            EnrollStatus.Text = $"Tamam. Kullanıcı ve sertifika oluşturuldu, flash hazırlandı.\nuserId: {result.UserId}";
+            EnrollStatus.Text = $"Tamam. Kullanıcı ve sertifika oluşturuldu; flash '{EImza.Core.Flash.FlashStore.FolderName}' alt klasörüne yazıldı.\nuserId: {result.UserId}";
         }
         catch (Exception ex) { EnrollStatus.Text = "Hata: " + ex.Message; }
     }
@@ -548,11 +609,20 @@ public partial class MainWindow : Window
         {
             var r = await State.Api!.CreateAdminAsync(NewAdminFullName.Text.Trim(), username,
                 NewAdminIdentifier.Text.Trim(), NewAdminEmail.Text.Trim(), role, null);
-            CreateAdminStatus.Foreground = (Brush)FindResource("Ok");
-            CreateAdminStatus.Text = $"Oluşturuldu: {r.Username} ({r.Role})\nGeçici parola: {r.TempPassword}\nElden verin; ilk girişte değiştirir.";
             await RefreshUsersAsync();
+            // Oluşturma modalını kapat, geçici parolayı ayrı ve kopyalanabilir modalda göster.
+            AdminPwInfo.Text = $"{r.Username} ({r.Role}) oluşturuldu. Geçici parolayı kişiye elden verin; ilk girişte değiştirir.";
+            GeneratedPwBox.Text = r.TempPassword;
+            AdminPwCopyStatus.Text = "";
+            ShowModal(AdminPwModal);
         }
         catch (Exception ex) { CreateAdminStatus.Foreground = (Brush)FindResource("Bad"); CreateAdminStatus.Text = "Hata: " + ex.Message; }
+    }
+
+    private void CopyAdminPwClick(object sender, RoutedEventArgs e)
+    {
+        try { Clipboard.SetText(GeneratedPwBox.Text); AdminPwCopyStatus.Text = "✓ Panoya kopyalandı."; }
+        catch (Exception ex) { AdminPwCopyStatus.Text = "Kopyalanamadı: " + ex.Message; }
     }
 
     private async void RevokeClick(object sender, RoutedEventArgs e)
@@ -586,9 +656,37 @@ public partial class MainWindow : Window
         if (dlg.ShowDialog() == true) PfxPathBox.Text = dlg.FileName;
     }
 
-    private async void CreateCaClick(object sender, RoutedEventArgs e)
+    // Her iki CA işlemi de önce bir onay modalı gösterir; onaylanınca ilgili iş yürür.
+    private Func<Task>? _caConfirmAction;
+
+    private void CreateCaClick(object sender, RoutedEventArgs e)
     {
         if (!RequireLogin(CaStatus)) return;
+        if (!State.IsSuperAdmin) { CaStatus.Text = "Yeni kök CA yalnızca süper admin tarafından oluşturulur."; return; }
+        CaConfirmTitle.Text = "Yeni kök CA oluşturulsun mu?";
+        CaConfirmText.Text = "DİKKAT: Yeni bir kök CA oluşturmak mevcut aktif CA'yı emekliye ayırır ve daha önce üretilmiş tüm sertifikalar 'geçersiz' duruma düşer. Yalnızca ilk kurulumda veya kasıtlı yenilemede kullanın.";
+        _caConfirmAction = DoCreateCaAsync;
+        ShowModal(CaConfirmModal);
+    }
+
+    private void LoadCaClick(object sender, RoutedEventArgs e)
+    {
+        CaConfirmTitle.Text = "Mevcut kök CA yüklensin mi?";
+        CaConfirmText.Text = "Seçilen PFX dosyası bu oturumda kök CA olarak yüklenip kullanıcı kaydında kullanılacak. Sunucudaki kayıt değişmez.";
+        _caConfirmAction = DoLoadCaAsync;
+        ShowModal(CaConfirmModal);
+    }
+
+    private async void CaConfirmYesClick(object sender, RoutedEventArgs e)
+    {
+        var action = _caConfirmAction;
+        _caConfirmAction = null;
+        HideModal();
+        if (action is not null) await action();
+    }
+
+    private async Task DoCreateCaAsync()
+    {
         try
         {
             State.RootCa = await State.Enroll!.CreateAndRegisterRootCaAsync(CaNameBox.Text.Trim(), PfxPathBox.Text.Trim(), CaPasswordBox.Password);
@@ -597,7 +695,7 @@ public partial class MainWindow : Window
         catch (Exception ex) { CaStatus.Text = "Hata: " + ex.Message; }
     }
 
-    private void LoadCaClick(object sender, RoutedEventArgs e)
+    private Task DoLoadCaAsync()
     {
         try
         {
@@ -605,15 +703,36 @@ public partial class MainWindow : Window
             CaStatus.Text = "Mevcut kök CA yüklendi.";
         }
         catch (Exception ex) { CaStatus.Text = "Yüklenemedi: " + ex.Message; }
+        return Task.CompletedTask;
     }
 
     // ---------------- Yardımcılar ----------------
     private static byte[] ExportCanvasPng(InkCanvas canvas)
     {
-        var w = (int)Math.Max(1, canvas.ActualWidth);
-        var h = (int)Math.Max(1, canvas.ActualHeight);
-        var rtb = new RenderTargetBitmap(w, h, 96, 96, PixelFormats.Pbgra32);
-        rtb.Render(canvas);
+        var strokes = canvas.Strokes;
+        if (strokes.Count == 0) return [];
+
+        // Yalnızca çizimin kapladığı alanı al (boş beyaz kenar bırakma).
+        var b = strokes.GetBounds();
+        if (b.IsEmpty || b.Width < 1 || b.Height < 1) return [];
+
+        const double scale = 4.0; // yüksek çözünürlük → keskin, pürüzsüz imza
+        const double pad = 8.0;   // mürekkep çevresinde küçük boşluk (DIP)
+        var pxW = (int)Math.Ceiling((b.Width + pad * 2) * scale);
+        var pxH = (int)Math.Ceiling((b.Height + pad * 2) * scale);
+
+        var visual = new DrawingVisual();
+        using (var dc = visual.RenderOpen())
+        {
+            dc.PushTransform(new ScaleTransform(scale, scale));
+            dc.PushTransform(new TranslateTransform(-b.X + pad, -b.Y + pad));
+            strokes.Draw(dc); // zemin çizilmez → PNG şeffaf kalır, yalnızca mürekkep görünür
+            dc.Pop();
+            dc.Pop();
+        }
+
+        var rtb = new RenderTargetBitmap(pxW, pxH, 96, 96, PixelFormats.Pbgra32);
+        rtb.Render(visual);
         var encoder = new PngBitmapEncoder();
         encoder.Frames.Add(BitmapFrame.Create(rtb));
         using var ms = new MemoryStream();

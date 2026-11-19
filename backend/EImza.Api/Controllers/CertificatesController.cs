@@ -43,7 +43,8 @@ public class CertificatesController(EImzaDbContext db, IActivityLogger log) : Co
             new CertificateResponse(cert.Id, cert.UserId, cert.SerialNumber, cert.ValidFrom, cert.ValidTo, cert.Status, cert.CertificatePem));
     }
 
-    [Authorize(Roles = Roles.AdminOrSuperAdmin)]
+    // Sertifika iptali bir güvenlik/yönetim işlemidir: yalnızca süper admin.
+    [Authorize(Roles = Roles.SuperAdmin)]
     [HttpPost("{id:guid}/revoke")]
     public async Task<IActionResult> Revoke(Guid id, [FromBody] RevokeCertificateRequest req)
     {

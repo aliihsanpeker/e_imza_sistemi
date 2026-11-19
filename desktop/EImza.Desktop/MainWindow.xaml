@@ -124,7 +124,16 @@
                     <DockPanel>
                         <StackPanel DockPanel.Dock="Top" Margin="4,0,0,8">
                             <TextBlock Style="{StaticResource H2}" Text="Önizleme"/>
-                            <TextBlock Style="{StaticResource MutedText}" Text="PDF seçince sayfa burada görünür; imza kutusunu fareyle sürükleyin."/>
+                            <TextBlock Style="{StaticResource MutedText}" Text="PDF seçince sayfa burada görünür; imza kutusunu fareyle sürükleyin. Çok sayfalı belgelerde imzalamak istediğiniz sayfaya geçin."/>
+                            <StackPanel Orientation="Horizontal" Margin="0,8,0,0" VerticalAlignment="Center">
+                                <Button x:Name="PrevPageBtn" Content="◀ Önceki" Style="{StaticResource BtnGhost}" Click="PrevPageClick" IsEnabled="False"/>
+                                <TextBlock Text="Sayfa" VerticalAlignment="Center" Margin="14,0,6,0" Foreground="{StaticResource Muted}"/>
+                                <TextBox x:Name="PageInputBox" Width="72" MinWidth="72" Padding="6,5" Text="1" MaxLength="5"
+                                         VerticalContentAlignment="Center" TextAlignment="Center" KeyDown="PageInputKeyDown"/>
+                                <TextBlock x:Name="PageLabel" Text="/ 1" VerticalAlignment="Center" Margin="8,0" Foreground="{StaticResource Muted}"/>
+                                <Button Content="Git" Style="{StaticResource BtnGhost}" Margin="0,0,14,0" Click="GoToPageClick"/>
+                                <Button x:Name="NextPageBtn" Content="Sonraki ▶" Style="{StaticResource BtnGhost}" Click="NextPageClick" IsEnabled="False"/>
+                            </StackPanel>
                         </StackPanel>
                         <Grid>
                             <TextBlock x:Name="PreviewPlaceholder" Text="Henüz PDF seçilmedi"
@@ -177,7 +186,11 @@
                             <TextBlock Style="{StaticResource H2}" Text="Görsel imza"/>
                             <TextBlock Style="{StaticResource MutedText}" Text="Aşağıya çizin ya da dosyadan yükleyin."/>
                             <Border BorderBrush="{StaticResource Line}" BorderThickness="1" CornerRadius="8" Height="150" Margin="0,8,0,8">
-                                <InkCanvas x:Name="SignatureCanvas" Background="White"/>
+                                <InkCanvas x:Name="SignatureCanvas" Background="White">
+                                    <InkCanvas.DefaultDrawingAttributes>
+                                        <DrawingAttributes Color="#111827" Width="2.4" Height="2.4" FitToCurve="True"/>
+                                    </InkCanvas.DefaultDrawingAttributes>
+                                </InkCanvas>
                             </Border>
                             <StackPanel Orientation="Horizontal">
                                 <Button Content="Temizle" Style="{StaticResource BtnGhost}" Click="ClearCanvasClick"/>
@@ -298,8 +311,8 @@
                                 <TextBlock Style="{StaticResource Label}" Text="PFX parolası"/>
                                 <PasswordBox x:Name="CaPasswordBox"/>
                                 <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
-                                    <Button Content="Oluştur ve Kaydet" Style="{StaticResource BtnPrimary}" Click="CreateCaClick"/>
-                                    <Button Content="Mevcut PFX'i Yükle" Style="{StaticResource BtnGhost}" Margin="8,0,0,0" Click="LoadCaClick"/>
+                                    <Button Content="Mevcut PFX'i Yükle" Style="{StaticResource BtnPrimary}" Click="LoadCaClick"/>
+                                    <Button x:Name="CreateCaBtn" Content="Oluştur ve Kaydet" Style="{StaticResource BtnGhost}" Margin="8,0,0,0" Click="CreateCaClick"/>
                                 </StackPanel>
                                 <TextBlock x:Name="CaStatus" Margin="0,12,0,0" Foreground="{StaticResource Muted}" TextWrapping="Wrap"/>
                             </StackPanel>
@@ -518,6 +531,36 @@
                         <Button Content="Oluştur" Style="{StaticResource BtnPrimary}" Margin="8,0,0,0" Click="CreateAdminClick"/>
                     </StackPanel>
                     <TextBlock x:Name="CreateAdminStatus" Margin="0,10,0,0" Foreground="{StaticResource Ok}" TextWrapping="Wrap"/>
+                </StackPanel>
+            </Border>
+
+            <!-- Geçici parola modal (yeni yönetici oluşturulduktan sonra) -->
+            <Border x:Name="AdminPwModal" Style="{StaticResource Card}" Width="400" Visibility="Collapsed"
+                    HorizontalAlignment="Center" VerticalAlignment="Center" Padding="28">
+                <StackPanel>
+                    <TextBlock Text="✓" FontSize="32" Foreground="{StaticResource Ok}" HorizontalAlignment="Center"/>
+                    <TextBlock Style="{StaticResource H1}" Text="Geçici parola" HorizontalAlignment="Center"/>
+                    <TextBlock x:Name="AdminPwInfo" Style="{StaticResource MutedText}" TextAlignment="Center" TextWrapping="Wrap"/>
+                    <TextBlock Style="{StaticResource Label}" Text="Geçici parola"/>
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Content="Kopyala" Width="84" Margin="6,0,0,0" Style="{StaticResource BtnGold}" Click="CopyAdminPwClick"/>
+                        <TextBox x:Name="GeneratedPwBox" IsReadOnly="True" FontSize="15" FontFamily="Consolas" VerticalContentAlignment="Center"/>
+                    </DockPanel>
+                    <TextBlock x:Name="AdminPwCopyStatus" Margin="0,8,0,0" Foreground="{StaticResource Ok}"/>
+                    <Button Content="Kapat" Style="{StaticResource BtnGhost}" Margin="0,14,0,0" HorizontalAlignment="Right" Click="CloseModalClick"/>
+                </StackPanel>
+            </Border>
+
+            <!-- Kök CA işlemleri için onay modalı -->
+            <Border x:Name="CaConfirmModal" Style="{StaticResource Card}" Width="420" Visibility="Collapsed"
+                    HorizontalAlignment="Center" VerticalAlignment="Center" Padding="28">
+                <StackPanel>
+                    <TextBlock x:Name="CaConfirmTitle" Style="{StaticResource H1}" Text="Onay"/>
+                    <TextBlock x:Name="CaConfirmText" Style="{StaticResource MutedText}" TextWrapping="Wrap"/>
+                    <StackPanel Orientation="Horizontal" Margin="0,18,0,0" HorizontalAlignment="Right">
+                        <Button Content="Vazgeç" Style="{StaticResource BtnGhost}" Click="CloseModalClick"/>
+                        <Button Content="Onayla" Style="{StaticResource BtnPrimary}" Margin="8,0,0,0" Click="CaConfirmYesClick"/>
+                    </StackPanel>
                 </StackPanel>
             </Border>
         </Grid>

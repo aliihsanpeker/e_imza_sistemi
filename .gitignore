@@ -28,6 +28,8 @@ yarn-error.log*
 appsettings.Development.json
 appsettings.Production.json
 secrets.json
+GIZLI-SIFRELER.local.md
+*.local.md
 
 # ---- Kriptografik materyal (ASLA commit edilmez) ----
 *.key
@@ -36,6 +38,7 @@ secrets.json
 *.pem
 ca-root-private*
 flash-output/
+secrets/
 
 # ---- IDE / OS ----
 .idea/

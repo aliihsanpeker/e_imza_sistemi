@@ -56,6 +56,8 @@ public class UsersController(EImzaDbContext db, IActivityLogger log) : Controlle
         return Ok(new UserResponse(u.Id, u.FullName, u.Identifier, u.Email, u.Role, u.Status, u.CreatedAt));
     }
 
+    // Kullanıcı aktif/pasif durumunu değiştirmek bir yönetim işlemidir: yalnızca süper admin.
+    [Authorize(Roles = Roles.SuperAdmin)]
     [HttpPatch("{id:guid}")]
     public async Task<IActionResult> UpdateStatus(Guid id, [FromBody] UpdateUserStatusRequest req)
     {
