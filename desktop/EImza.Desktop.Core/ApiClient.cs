@@ -135,6 +135,25 @@ public class ApiClient
         await EnsureOkAsync(resp);
     }
 
+    /// <summary>Bir kullanıcının sertifikalarını getirir (iptal için kimlik/durum).</summary>
+    public async Task<IReadOnlyList<UserCertificateResult>> ListUserCertificatesAsync(Guid userId)
+    {
+        var resp = await http.GetAsync($"/api/users/{userId}/certificates");
+        await EnsureOkAsync(resp);
+        return await resp.Content.ReadFromJsonAsync<List<UserCertificateResult>>() ?? [];
+    }
+
+    /// <summary>Kullanıcıyı kalıcı siler (sertifikaları + imzaları ile). Denetim kaydı korunur.</summary>
+    public async Task DeleteUserAsync(Guid userId, string? reason)
+    {
+        var req = new HttpRequestMessage(HttpMethod.Delete, $"/api/users/{userId}")
+        {
+            Content = JsonContent.Create(new { reason })
+        };
+        var resp = await http.SendAsync(req);
+        await EnsureOkAsync(resp);
+    }
+
     public async Task<Guid> RegisterCertificateAsync(Guid userId, string publicKeyPem, string certificatePem,
         string serialNumber, DateTimeOffset validFrom, DateTimeOffset validTo)
     {

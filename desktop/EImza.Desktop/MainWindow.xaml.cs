@@ -34,6 +34,7 @@ public partial class MainWindow : Window
 
     // Yönetici düzenleme
     private UserResult? _editingUser;
+    private UserCertificateResult? _revocableCert;
 
     // Sidebar
     private bool _sidebarCollapsed;
@@ -445,7 +446,7 @@ public partial class MainWindow : Window
     }
 
     // ---------------- Modal yardımcıları ----------------
-    private Border[] AllModals => new[] { LoginModal, ChangePwModal, PinModal, ConfirmModal, UserEditModal, CreateAdminModal, AdminPwModal, CaConfirmModal };
+    private Border[] AllModals => new[] { LoginModal, ChangePwModal, PinModal, ConfirmModal, UserEditModal, RevokeCertModal, DeleteUserModal, CreateAdminModal, AdminPwModal, CaConfirmModal };
 
     private void ShowModal(Border card)
     {
@@ -544,26 +545,79 @@ public partial class MainWindow : Window
         catch (Exception ex) { UsersStatus.Text = "Hata: " + ex.Message; }
     }
 
-    private void UsersGrid_DoubleClick(object sender, MouseButtonEventArgs e)
+    private async void UsersGrid_DoubleClick(object sender, MouseButtonEventArgs e)
     {
-        if (UsersGrid.SelectedItem is UserResult u) OpenUserEdit(u);
+        if (UsersGrid.SelectedItem is UserResult u) await OpenUserEditAsync(u);
     }
 
-    private void EditSelectedUserClick(object sender, RoutedEventArgs e)
+    private async void EditSelectedUserClick(object sender, RoutedEventArgs e)
     {
-        if (UsersGrid.SelectedItem is UserResult u) OpenUserEdit(u);
+        if (UsersGrid.SelectedItem is UserResult u) await OpenUserEditAsync(u);
         else UsersStatus.Text = "Önce listeden bir kullanıcı seçin.";
     }
 
-    private void OpenUserEdit(UserResult u)
+    private async Task OpenUserEditAsync(UserResult u)
     {
         _editingUser = u;
-        EditUserName.Text = $"{u.FullName} — mevcut rol: {u.Role}, durum: {u.Status}";
+        _revocableCert = null;
+
+        EditUserInitial.Text = Initials(u.FullName);
+        EditUserTitle.Text = u.FullName;
+        EditUserName.Text = $"Kimlik: {u.Identifier}  ·  {RoleLabel(u.Role)}  ·  {(u.Status == "active" ? "Aktif" : "Pasif")}";
         EditRoleBox.SelectedIndex = u.Role switch { "signer" => 0, "admin" => 1, "super_admin" => 2, _ => 0 };
         ToggleStatusBtn.Content = u.Status == "active" ? "Pasifleştir" : "Aktifleştir";
         EditUserStatus.Text = "";
+
+        // Tehlikeli işlemler (iptal/sil) yalnızca süper admin içindir.
+        DangerZone.Visibility = State.IsSuperAdmin ? Visibility.Visible : Visibility.Collapsed;
         ShowModal(UserEditModal);
+
+        if (State.IsSuperAdmin)
+            await LoadUserCertInfoAsync(u);
     }
+
+    private async Task LoadUserCertInfoAsync(UserResult u)
+    {
+        RevokeCertBtn.IsEnabled = false;
+        EditCertInfo.Text = "Sertifika bilgisi yükleniyor…";
+        try
+        {
+            var certs = await State.Api!.ListUserCertificatesAsync(u.Id);
+            if (certs.Count == 0)
+            {
+                EditCertInfo.Text = "Bu kullanıcının sertifikası yok (iptal edilecek bir şey yok).";
+                return;
+            }
+
+            _revocableCert = certs.FirstOrDefault(c => c.Status == "valid");
+            var shortId = certs[0].Id.ToString()[..8];
+            if (_revocableCert is not null)
+            {
+                EditCertInfo.Text = $"Geçerli sertifika: {_revocableCert.SerialNumber} (kimlik {_revocableCert.Id.ToString()[..8]}…). İptal edilebilir.";
+                RevokeCertBtn.IsEnabled = true;
+            }
+            else
+            {
+                EditCertInfo.Text = $"Sertifika mevcut ancak zaten iptal edilmiş ({certs[0].SerialNumber}).";
+            }
+        }
+        catch (Exception ex) { EditCertInfo.Text = "Sertifika bilgisi alınamadı: " + ex.Message; }
+    }
+
+    private static string Initials(string? name)
+    {
+        var n = name?.Trim();
+        if (string.IsNullOrEmpty(n)) return "?";
+        var parts = n.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return (parts.Length == 1 ? parts[0][..1] : $"{parts[0][0]}{parts[^1][0]}").ToUpperInvariant();
+    }
+
+    private static string RoleLabel(string role) => role switch
+    {
+        "super_admin" => "Süper Admin",
+        "admin" => "Admin",
+        _ => "İmzacı",
+    };
 
     private async void SaveRoleClick(object sender, RoutedEventArgs e)
     {
@@ -625,12 +679,63 @@ public partial class MainWindow : Window
         catch (Exception ex) { AdminPwCopyStatus.Text = "Kopyalanamadı: " + ex.Message; }
     }
 
-    private async void RevokeClick(object sender, RoutedEventArgs e)
+    // Onay modallarından "Vazgeç": kullanıcı yönet moduna geri dön.
+    private void BackToUserEditClick(object sender, RoutedEventArgs e) => ShowModal(UserEditModal);
+
+    // ---- Sertifika iptal (kullanıcı modalinden) ----
+    private void OpenRevokeCertModalClick(object sender, RoutedEventArgs e)
     {
-        if (!RequireLogin(UsersStatus)) return;
-        if (!Guid.TryParse(RevokeCertIdBox.Text.Trim(), out var certId)) { UsersStatus.Text = "Geçerli bir sertifika kimliği girin."; return; }
-        try { await State.Api!.RevokeCertificateAsync(certId, RevokeReasonBox.Text.Trim()); UsersStatus.Text = "Sertifika iptal edildi."; }
-        catch (Exception ex) { UsersStatus.Text = "Hata: " + ex.Message; }
+        if (_editingUser is null || _revocableCert is null) return;
+        RevokeModalInfo.Text = $"\"{_editingUser.FullName}\" kullanıcısının sertifikası ({_revocableCert.SerialNumber}) iptal edilecek. " +
+                               "İptal sonrası bu sertifikayla atılmış tüm imzalar doğrulamada 'geçersiz' döner. Kullanıcı listede kalır.";
+        RevokeReasonInput.Text = "";
+        RevokeModalStatus.Text = "";
+        ShowModal(RevokeCertModal);
+    }
+
+    private async void ConfirmRevokeCertClick(object sender, RoutedEventArgs e)
+    {
+        if (_editingUser is null || _revocableCert is null) return;
+        var reason = RevokeReasonInput.Text.Trim();
+        if (reason.Length == 0) { RevokeModalStatus.Text = "Lütfen bir iptal sebebi girin."; return; }
+        ConfirmRevokeBtn.IsEnabled = false;
+        try
+        {
+            await State.Api!.RevokeCertificateAsync(_revocableCert.Id, reason);
+            await RefreshUsersAsync();
+            HideModal();
+            UsersStatus.Text = $"\"{_editingUser.FullName}\" kullanıcısının sertifikası iptal edildi.";
+        }
+        catch (Exception ex) { RevokeModalStatus.Text = "Hata: " + ex.Message; }
+        finally { ConfirmRevokeBtn.IsEnabled = true; }
+    }
+
+    // ---- Kullanıcı silme (kullanıcı modalinden) ----
+    private void OpenDeleteUserModalClick(object sender, RoutedEventArgs e)
+    {
+        if (_editingUser is null) return;
+        DeleteModalInfo.Text = $"\"{_editingUser.FullName}\" ({RoleLabel(_editingUser.Role)}, kimlik {_editingUser.Identifier}) kalıcı olarak silinecek.";
+        DeleteReasonInput.Text = "";
+        DeleteModalStatus.Text = "";
+        ShowModal(DeleteUserModal);
+    }
+
+    private async void ConfirmDeleteUserClick(object sender, RoutedEventArgs e)
+    {
+        if (_editingUser is null) return;
+        var reason = DeleteReasonInput.Text.Trim();
+        if (reason.Length == 0) { DeleteModalStatus.Text = "Lütfen bir silme sebebi girin."; return; }
+        ConfirmDeleteBtn.IsEnabled = false;
+        try
+        {
+            var name = _editingUser.FullName;
+            await State.Api!.DeleteUserAsync(_editingUser.Id, reason);
+            await RefreshUsersAsync();
+            HideModal();
+            UsersStatus.Text = $"\"{name}\" kullanıcısı silindi.";
+        }
+        catch (Exception ex) { DeleteModalStatus.Text = "Hata: " + ex.Message; }
+        finally { ConfirmDeleteBtn.IsEnabled = true; }
     }
 
     // ---------------- Loglar ----------------

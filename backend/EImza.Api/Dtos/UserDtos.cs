@@ -7,3 +7,11 @@ public record UserResponse(
     string Role, string Status, DateTimeOffset CreatedAt);
 
 public record UpdateUserStatusRequest(string Status);
+
+/// <summary>Kullanıcı silme talebi. Sebep denetim kaydına yazılır.</summary>
+public record DeleteUserRequest(string? Reason);
+
+/// <summary>Bir kullanıcının sertifikası (iptal işlemi için kimlik + durum).</summary>
+public record UserCertificateResponse(
+    Guid Id, string SerialNumber, string Status,
+    DateTimeOffset ValidFrom, DateTimeOffset ValidTo, DateTimeOffset? RevokedAt);

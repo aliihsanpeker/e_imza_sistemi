@@ -3,6 +3,7 @@ namespace EImza.Desktop.Core;
 public record LoginResult(string Token, bool MustChangePassword, string Role);
 public record IdResult(Guid Id);
 public record UserResult(Guid Id, string FullName, string Identifier, string Email, string Role, string Status, DateTimeOffset CreatedAt);
+public record UserCertificateResult(Guid Id, string SerialNumber, string Status, DateTimeOffset ValidFrom, DateTimeOffset ValidTo, DateTimeOffset? RevokedAt);
 public record CaResult(Guid Id, string Name, string CertificatePem, string Status);
 public record SignatureResult(Guid Id, string DocumentHash, Guid UserId, string DocumentName, DateTimeOffset SignedAtClient, DateTimeOffset RecordedAt);
 

@@ -243,31 +243,116 @@
                 <DockPanel>
                     <StackPanel DockPanel.Dock="Top">
                         <TextBlock Style="{StaticResource H1}" Text="Kullanıcılar &amp; Yetkiler"/>
-                        <TextBlock Style="{StaticResource MutedText}" Text="Satıra çift tıklayın ya da seçip 'Düzenle' deyin. Rol ve durum buradan yönetilir."/>
-                        <StackPanel Orientation="Horizontal" Margin="0,12,0,10">
-                            <Button Content="Yenile" Style="{StaticResource BtnGhost}" Click="RefreshUsersClick"/>
-                            <Button Content="Seçiliyi Düzenle" Style="{StaticResource BtnPrimary}" Margin="8,0,0,0" Click="EditSelectedUserClick"/>
-                            <Button x:Name="NewAdminBtn" Content="Yeni Yönetici" Style="{StaticResource BtnGold}" Margin="8,0,0,0" Click="OpenCreateAdminClick"/>
+                        <TextBlock Style="{StaticResource MutedText}" Text="Bir kullanıcıya tıklayın; açılan pencereden rol, durum, sertifika iptali ve silme işlemlerini yönetin."/>
+                        <StackPanel Orientation="Horizontal" Margin="0,14,0,12">
+                            <Button Content="↻  Yenile" Style="{StaticResource BtnGhost}" Click="RefreshUsersClick"/>
+                            <Button Content="Seçiliyi Yönet" Style="{StaticResource BtnPrimary}" Margin="8,0,0,0" Click="EditSelectedUserClick"/>
+                            <Button x:Name="NewAdminBtn" Content="＋  Yeni Yönetici" Style="{StaticResource BtnGold}" Margin="8,0,0,0" Click="OpenCreateAdminClick"/>
+                            <TextBlock x:Name="UsersStatus" VerticalAlignment="Center" Margin="14,0,0,0" Foreground="{StaticResource Muted}" TextWrapping="Wrap"/>
                         </StackPanel>
                     </StackPanel>
-                    <StackPanel DockPanel.Dock="Bottom" Margin="0,12,0,0">
-                        <TextBlock Style="{StaticResource H2}" Text="Sertifika iptal (acil durdurma)"/>
-                        <TextBlock Style="{StaticResource MutedText}" Text="Kayıp/ayrılan kullanıcı için sertifika kimliği ile iptal. İptal sonrası o imzalar 'geçersiz' döner."/>
-                        <DockPanel Margin="0,6,0,0">
-                            <Button DockPanel.Dock="Right" Content="İptal Et" Width="90" Margin="6,0,0,0" Style="{StaticResource BtnDanger}" Click="RevokeClick"/>
-                            <TextBox x:Name="RevokeReasonBox" DockPanel.Dock="Right" Width="200" Margin="6,0,0,0"/>
-                            <TextBox x:Name="RevokeCertIdBox"/>
-                        </DockPanel>
-                        <TextBlock x:Name="UsersStatus" Margin="0,8,0,0" Foreground="{StaticResource Muted}" TextWrapping="Wrap"/>
-                    </StackPanel>
-                    <Border Style="{StaticResource Card}" Padding="0">
+                    <Border Style="{StaticResource Card}" Padding="0" ClipToBounds="True">
+                        <Border.Effect>
+                            <DropShadowEffect BlurRadius="18" ShadowDepth="0" Opacity="0.08" Color="#0A2240"/>
+                        </Border.Effect>
                         <DataGrid x:Name="UsersGrid" IsReadOnly="True" AutoGenerateColumns="False" HeadersVisibility="Column"
-                                  SelectionMode="Single" MouseDoubleClick="UsersGrid_DoubleClick">
+                                  RowHeight="52" SelectionMode="Single" MouseDoubleClick="UsersGrid_DoubleClick">
                             <DataGrid.Columns>
-                                <DataGridTextColumn Header="Ad soyad" Binding="{Binding FullName}" Width="*"/>
-                                <DataGridTextColumn Header="Kimlik" Binding="{Binding Identifier}" Width="140"/>
-                                <DataGridTextColumn Header="Rol" Binding="{Binding Role}" Width="120"/>
-                                <DataGridTextColumn Header="Durum" Binding="{Binding Status}" Width="90"/>
+                                <!-- Ad soyad: baş harf rozeti + isim -->
+                                <DataGridTemplateColumn Header="Ad soyad" Width="*">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                <Border Width="34" Height="34" CornerRadius="17" Background="#E1ECF9">
+                                                    <TextBlock Text="{Binding FullName, Converter={StaticResource InitialConv}}"
+                                                               Foreground="{StaticResource Navy700}" FontWeight="SemiBold" FontSize="13"
+                                                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                </Border>
+                                                <TextBlock Text="{Binding FullName}" Margin="12,0,0,0" VerticalAlignment="Center"
+                                                           FontSize="13.5" FontWeight="SemiBold" Foreground="{StaticResource Ink}"/>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTextColumn Header="Kimlik" Binding="{Binding Identifier}" Width="150"/>
+                                <!-- Rol rozeti -->
+                                <DataGridTemplateColumn Header="Rol" Width="150">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Border>
+                                                <Border.Style>
+                                                    <Style TargetType="Border" BasedOn="{StaticResource Pill}">
+                                                        <Setter Property="Background" Value="#E7F0FB"/>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding Role}" Value="super_admin">
+                                                                <Setter Property="Background" Value="#F5E7D6"/>
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding Role}" Value="admin">
+                                                                <Setter Property="Background" Value="#E6ECF7"/>
+                                                            </DataTrigger>
+                                                            <DataTrigger Binding="{Binding Role}" Value="signer">
+                                                                <Setter Property="Background" Value="#E7F3EC"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Border.Style>
+                                                <TextBlock Text="İmzacı">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock" BasedOn="{StaticResource PillText}">
+                                                            <Setter Property="Foreground" Value="#157A4A"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding Role}" Value="super_admin">
+                                                                    <Setter Property="Text" Value="Süper Admin"/>
+                                                                    <Setter Property="Foreground" Value="#B5720A"/>
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding Role}" Value="admin">
+                                                                    <Setter Property="Text" Value="Admin"/>
+                                                                    <Setter Property="Foreground" Value="{StaticResource Navy700}"/>
+                                                                </DataTrigger>
+                                                                <DataTrigger Binding="{Binding Role}" Value="signer">
+                                                                    <Setter Property="Text" Value="İmzacı"/>
+                                                                    <Setter Property="Foreground" Value="#157A4A"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                            </Border>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <!-- Durum rozeti -->
+                                <DataGridTemplateColumn Header="Durum" Width="110">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Border>
+                                                <Border.Style>
+                                                    <Style TargetType="Border" BasedOn="{StaticResource Pill}">
+                                                        <Setter Property="Background" Value="#E7F3EC"/>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding Status}" Value="passive">
+                                                                <Setter Property="Background" Value="#FBE9E7"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Border.Style>
+                                                <TextBlock Text="Aktif">
+                                                    <TextBlock.Style>
+                                                        <Style TargetType="TextBlock" BasedOn="{StaticResource PillText}">
+                                                            <Setter Property="Foreground" Value="#157A4A"/>
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding Status}" Value="passive">
+                                                                    <Setter Property="Text" Value="Pasif"/>
+                                                                    <Setter Property="Foreground" Value="#B42318"/>
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </TextBlock.Style>
+                                                </TextBlock>
+                                            </Border>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
                             </DataGrid.Columns>
                         </DataGrid>
                     </Border>
@@ -485,24 +570,111 @@
                 </StackPanel>
             </Border>
 
-            <!-- Kullanıcı düzenle modal -->
-            <Border x:Name="UserEditModal" Style="{StaticResource Card}" Width="380" Visibility="Collapsed"
+            <!-- Kullanıcı yönet modal -->
+            <Border x:Name="UserEditModal" CornerRadius="16" Background="White" Width="440" Visibility="Collapsed"
+                    HorizontalAlignment="Center" VerticalAlignment="Center" ClipToBounds="True">
+                <Border.Effect>
+                    <DropShadowEffect BlurRadius="40" ShadowDepth="0" Opacity="0.35" Color="#0A2240"/>
+                </Border.Effect>
+                <StackPanel>
+                    <!-- Başlık şeridi -->
+                    <Border Padding="26,22">
+                        <Border.Background>
+                            <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                <GradientStop Color="#143A6B" Offset="0"/>
+                                <GradientStop Color="#0A2240" Offset="1"/>
+                            </LinearGradientBrush>
+                        </Border.Background>
+                        <StackPanel Orientation="Horizontal">
+                            <Border Width="46" Height="46" CornerRadius="23" Background="#1E4E8C">
+                                <TextBlock x:Name="EditUserInitial" Foreground="White" FontWeight="SemiBold" FontSize="17"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <StackPanel Margin="14,0,0,0" VerticalAlignment="Center">
+                                <TextBlock x:Name="EditUserTitle" Foreground="White" FontSize="17" FontWeight="SemiBold"/>
+                                <TextBlock x:Name="EditUserName" Foreground="#B9CBE4" FontSize="12.5"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <StackPanel Margin="26,20,26,24">
+                        <!-- Rol -->
+                        <TextBlock Style="{StaticResource Label}" Text="Rol / yetki" Margin="0,0,0,3"/>
+                        <StackPanel Orientation="Horizontal">
+                            <ComboBox x:Name="EditRoleBox" Height="36" Width="220">
+                                <ComboBoxItem Content="signer"/>
+                                <ComboBoxItem Content="admin"/>
+                                <ComboBoxItem Content="super_admin"/>
+                            </ComboBox>
+                            <Button Content="Rolü Kaydet" Style="{StaticResource BtnPrimary}" Margin="8,0,0,0" Click="SaveRoleClick"/>
+                        </StackPanel>
+
+                        <!-- Durum -->
+                        <TextBlock Style="{StaticResource Label}" Text="Hesap durumu"/>
+                        <Button x:Name="ToggleStatusBtn" Content="Pasifleştir" Style="{StaticResource BtnGhost}"
+                                HorizontalAlignment="Left" Click="ToggleUserStatusClick"/>
+
+                        <TextBlock x:Name="EditUserStatus" Margin="0,10,0,0" Foreground="{StaticResource Muted}" TextWrapping="Wrap"/>
+
+                        <!-- Tehlikeli bölge (yalnızca süper admin) -->
+                        <Border x:Name="DangerZone" Margin="0,18,0,0" Background="#FFF7F6" BorderBrush="#F4D4CF"
+                                BorderThickness="1" CornerRadius="10" Padding="16" Visibility="Collapsed">
+                            <StackPanel>
+                                <TextBlock Text="Tehlikeli işlemler" FontWeight="SemiBold" FontSize="13" Foreground="{StaticResource Bad}"/>
+                                <TextBlock x:Name="EditCertInfo" Style="{StaticResource MutedText}" Margin="0,6,0,0" TextWrapping="Wrap"
+                                           Text="Sertifika bilgisi yükleniyor…"/>
+                                <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                                    <Button x:Name="RevokeCertBtn" Content="Sertifikayı İptal Et" Style="{StaticResource BtnGhost}"
+                                            Foreground="{StaticResource Bad}" BorderBrush="#E6B4AE" Click="OpenRevokeCertModalClick"/>
+                                    <Button x:Name="DeleteUserBtn" Content="Kullanıcıyı Sil" Style="{StaticResource BtnDanger}"
+                                            Margin="8,0,0,0" Click="OpenDeleteUserModalClick"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
+                        <Button Content="Kapat" Style="{StaticResource BtnGhost}" Margin="0,16,0,0" HorizontalAlignment="Right" Click="CloseModalClick"/>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <!-- Sertifika iptal onay modalı -->
+            <Border x:Name="RevokeCertModal" Style="{StaticResource Card}" Width="420" Visibility="Collapsed"
                     HorizontalAlignment="Center" VerticalAlignment="Center" Padding="28">
                 <StackPanel>
-                    <TextBlock Style="{StaticResource H1}" Text="Kullanıcıyı düzenle"/>
-                    <TextBlock x:Name="EditUserName" Style="{StaticResource MutedText}"/>
-                    <TextBlock Style="{StaticResource Label}" Text="Rol / yetki"/>
-                    <ComboBox x:Name="EditRoleBox" Height="34">
-                        <ComboBoxItem Content="signer"/>
-                        <ComboBoxItem Content="admin"/>
-                        <ComboBoxItem Content="super_admin"/>
-                    </ComboBox>
-                    <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
-                        <Button Content="Rolü Kaydet" Style="{StaticResource BtnPrimary}" Click="SaveRoleClick"/>
-                        <Button x:Name="ToggleStatusBtn" Content="Pasifleştir" Style="{StaticResource BtnGhost}" Margin="8,0,0,0" Click="ToggleUserStatusClick"/>
+                    <TextBlock Text="⚠" FontSize="30" Foreground="{StaticResource Bad}" HorizontalAlignment="Center"/>
+                    <TextBlock Style="{StaticResource H1}" Text="Sertifikayı iptal et" HorizontalAlignment="Center"/>
+                    <TextBlock x:Name="RevokeModalInfo" Style="{StaticResource MutedText}" TextAlignment="Center" TextWrapping="Wrap"
+                               Text="Bu kullanıcının sertifikası iptal edilecek. İptal sonrası bu sertifikayla atılmış tüm imzalar doğrulamada 'geçersiz' döner. Kullanıcı listede kalır."/>
+                    <TextBlock Style="{StaticResource Label}" Text="İptal sebebi"/>
+                    <TextBox x:Name="RevokeReasonInput" Height="60" TextWrapping="Wrap" AcceptsReturn="True"
+                             VerticalContentAlignment="Top"/>
+                    <TextBlock x:Name="RevokeModalStatus" Margin="0,8,0,0" Foreground="{StaticResource Bad}" TextWrapping="Wrap"/>
+                    <StackPanel Orientation="Horizontal" Margin="0,16,0,0" HorizontalAlignment="Right">
+                        <Button Content="Vazgeç" Style="{StaticResource BtnGhost}" Click="BackToUserEditClick"/>
+                        <Button x:Name="ConfirmRevokeBtn" Content="İptal Et" Style="{StaticResource BtnDanger}" Margin="8,0,0,0" Click="ConfirmRevokeCertClick"/>
                     </StackPanel>
-                    <TextBlock x:Name="EditUserStatus" Margin="0,10,0,0" Foreground="{StaticResource Muted}" TextWrapping="Wrap"/>
-                    <Button Content="Kapat" Style="{StaticResource BtnGhost}" Margin="0,14,0,0" HorizontalAlignment="Right" Click="CloseModalClick"/>
+                </StackPanel>
+            </Border>
+
+            <!-- Kullanıcı silme onay modalı -->
+            <Border x:Name="DeleteUserModal" Style="{StaticResource Card}" Width="430" Visibility="Collapsed"
+                    HorizontalAlignment="Center" VerticalAlignment="Center" Padding="28">
+                <StackPanel>
+                    <TextBlock Text="🗑" FontSize="28" HorizontalAlignment="Center"/>
+                    <TextBlock Style="{StaticResource H1}" Text="Kullanıcıyı sil" HorizontalAlignment="Center"/>
+                    <TextBlock x:Name="DeleteModalInfo" Style="{StaticResource MutedText}" TextAlignment="Center" TextWrapping="Wrap"/>
+                    <Border Background="#FFF7F6" BorderBrush="#F4D4CF" BorderThickness="1" CornerRadius="8" Padding="12" Margin="0,12,0,0">
+                        <TextBlock Foreground="{StaticResource Bad}" FontSize="12.5" TextWrapping="Wrap"
+                                   Text="Bu işlem geri alınamaz. Kullanıcı, sertifikası ve imza kayıtları kalıcı olarak silinir. Denetim (log) kayıtları korunur ve bu silme işlemi loglara yazılır."/>
+                    </Border>
+                    <TextBlock Style="{StaticResource Label}" Text="Silme sebebi"/>
+                    <TextBox x:Name="DeleteReasonInput" Height="60" TextWrapping="Wrap" AcceptsReturn="True"
+                             VerticalContentAlignment="Top"/>
+                    <TextBlock x:Name="DeleteModalStatus" Margin="0,8,0,0" Foreground="{StaticResource Bad}" TextWrapping="Wrap"/>
+                    <StackPanel Orientation="Horizontal" Margin="0,16,0,0" HorizontalAlignment="Right">
+                        <Button Content="Vazgeç" Style="{StaticResource BtnGhost}" Click="BackToUserEditClick"/>
+                        <Button x:Name="ConfirmDeleteBtn" Content="Kalıcı Olarak Sil" Style="{StaticResource BtnDanger}" Margin="8,0,0,0" Click="ConfirmDeleteUserClick"/>
+                    </StackPanel>
                 </StackPanel>
             </Border>
 

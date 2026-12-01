@@ -72,4 +72,58 @@ public class UsersController(EImzaDbContext db, IActivityLogger log) : Controlle
         await log.WriteAsync("admin", AdminId, "update_user_status", target: id.ToString(), detail: $"{{\"status\":\"{req.Status}\"}}", ip: Ip);
         return NoContent();
     }
+
+    /// <summary>Bir kullanıcının sertifikaları (iptal işlemi için kimlik/durum lazım).</summary>
+    [HttpGet("{id:guid}/certificates")]
+    public async Task<ActionResult<IEnumerable<UserCertificateResponse>>> ListCertificates(Guid id)
+    {
+        if (!await db.Users.AnyAsync(u => u.Id == id)) return NotFound();
+
+        var certs = await db.Certificates
+            .Where(c => c.UserId == id)
+            .OrderByDescending(c => c.ValidFrom)
+            .Select(c => new UserCertificateResponse(c.Id, c.SerialNumber, c.Status, c.ValidFrom, c.ValidTo, c.RevokedAt))
+            .ToListAsync();
+        return Ok(certs);
+    }
+
+    // Kullanıcıyı kalıcı silmek bir güvenlik/yönetim işlemidir: yalnızca süper admin.
+    // Kullanıcı + sertifikaları + imza kayıtları silinir; denetim (activity_logs)
+    // ve doğrulama (verification_logs) kayıtları KORUNUR (silme işlemi de loglanır).
+    [Authorize(Roles = Roles.SuperAdmin)]
+    [HttpDelete("{id:guid}")]
+    public async Task<IActionResult> Delete(Guid id, [FromBody] DeleteUserRequest? req)
+    {
+        var user = await db.Users.FindAsync(id);
+        if (user is null) return NotFound();
+
+        // Güvenlik: kişi kendi hesabını silemez (kilitlenme/yanlışlık önlenir).
+        if (id == AdminId)
+            return BadRequest(new { error = new { code = "cannot_delete_self", message = "Kendi hesabınızı silemezsiniz." } });
+
+        // Güvenlik: sistemdeki son süper admin silinemez (erişim kaybı önlenir).
+        if (user.Role == "super_admin" && await db.Users.CountAsync(u => u.Role == "super_admin") <= 1)
+            return BadRequest(new { error = new { code = "last_super_admin", message = "Sistemdeki son süper admin silinemez." } });
+
+        var certs = await db.Certificates.Where(c => c.UserId == id).ToListAsync();
+        var sigs = await db.Signatures.Where(s => s.UserId == id).ToListAsync();
+
+        // FK'ler Restrict olduğundan sırayla temizlenir: önce imzalar, sonra sertifikalar, en son kullanıcı.
+        db.Signatures.RemoveRange(sigs);
+        db.Certificates.RemoveRange(certs);
+        db.Users.Remove(user);
+        await db.SaveChangesAsync();
+
+        var detail = System.Text.Json.JsonSerializer.Serialize(new
+        {
+            full_name = user.FullName,
+            identifier = user.Identifier,
+            role = user.Role,
+            removed_certificates = certs.Count,
+            removed_signatures = sigs.Count,
+            reason = string.IsNullOrWhiteSpace(req?.Reason) ? null : req!.Reason.Trim(),
+        });
+        await log.WriteAsync("admin", AdminId, "delete_user", target: id.ToString(), detail: detail, ip: Ip);
+        return NoContent();
+    }
 }
